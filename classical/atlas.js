@@ -235,18 +235,29 @@ function renderLayer() {
 // ======================================================================= view (+ base-map tiles)
 function clampView() { s = cl(s, fitS() * 0.95, SMAX); const Wd = W * s, Hd = H * s;
   tx = Wd < vw() ? (vw() - Wd) / 2 : Math.min(0, Math.max(vw() - Wd, tx)); ty = Hd < vh() ? (vh() - Hd) / 2 : Math.min(0, Math.max(vh() - Hd, ty)); }
-const TILES = new Map();                                      // zoomed in: 2048 px tiles of the 8192 base, only those on screen
-function updateTiles() {
-  const want = new Set();
-  if (s > 0.46) for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) {
-    const x0 = tx + s * i * 2048, y0 = ty + s * j * 2048, x1 = x0 + s * 2048, y1 = y0 + s * 2048;
-    if (x1 > 0 && y1 > 0 && x0 < vw() && y0 < vh()) want.add(`${i}_${j}`);
+// tile pyramid (tiles/manifest.json, frame px = 8192-wide map): o.webp always (f=0.5); f=1 2048-px tiles and, for the
+// 16384 renders, f=2 1024-px tiles, only those on screen; finer tiles replace coarser ones once they have loaded.
+let TMAN = {}; const TILES = new Map();
+fetch("tiles/manifest.json").then(r => r.json()).then(m => { TMAN = m; apply(); }).catch(() => {});
+function updateTilesFor(name, host, before) {
+  const m = TMAN[name], want = new Map();
+  if (m) {
+    const need = s * Math.min(window.devicePixelRatio || 1, 2); let lv = null;
+    for (const L of m.levels) if (L.f >= 1 && need > L.f * 0.55) lv = L;
+    if (lv) { const cov = lv.T / lv.f;
+      for (let j = 0; j < lv.ny; j++) for (let i = 0; i < lv.nx; i++) {
+        const x0 = tx + s * i * cov, y0 = ty + s * j * cov;
+        if (x0 + s * cov > 0 && y0 + s * cov > 0 && x0 < vw() && y0 < vh()) want.set(`${name}/${lv.f}/${i}_${j}`, [lv, i, j]); } }
   }
-  for (const [key, el] of TILES) if (!want.has(key) || el.dataset.plate !== plate) { el.removeAttribute("src"); el.remove(); TILES.delete(key); }
-  for (const key of want) if (!TILES.has(key)) { const [i, j] = key.split("_").map(Number), el = new Image(); el.draggable = false; el.alt = "";
-    el.dataset.plate = plate; el.style.cssText = `left:${i * 2048}px;top:${j * 2048}px;width:2048px;height:2048px`;
-    el.src = `img/tiles/${plate === "parch" ? "parchment" : "terrain"}_${i}_${j}.jpg`; $("tiles").append(el); TILES.set(key, el); }
+  let pending = false; for (const key of want.keys()) { const el = TILES.get(key); if (!el || !el.complete) pending = true; }
+  for (const [key, el] of TILES) if (!want.has(key) && (!pending || !key.startsWith(name + "/"))) { el.removeAttribute("src"); el.remove(); TILES.delete(key); }
+  for (const [key, [L, i, j]] of want) if (!TILES.has(key)) {
+    const cov = L.T / L.f, el = new Image(); el.draggable = false; el.alt = ""; el.decoding = "async";
+    el.style.cssText = `position:absolute;left:${i * cov}px;top:${j * cov}px;width:${Math.min(cov, m.w - i * cov)}px;height:${Math.min(cov, m.h - j * cov)}px;max-width:none`;
+    el.onload = el.onerror = () => apply();
+    el.src = `tiles/${key}.webp`; before ? host.insertBefore(el, before) : host.append(el); TILES.set(key, el); }
 }
+function updateTiles() { updateTilesFor(plate === "parch" ? "civ_parchment_base" : "civ_realistic_base", $("tiles")); }
 let raf = 0;
 function apply() { clampView(); stage.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; if (!raf) raf = requestAnimationFrame(() => { raf = 0; updateTiles(); renderLayer(); draw(); placeCard(); }); }
 function zoomAt(f, cx, cy) { const ns = cl(s * f, fitS() * 0.95, SMAX), kk = ns / s; tx = cx - (cx - tx) * kk; ty = cy - (cy - ty) * kk; s = ns; apply(); }
@@ -531,7 +542,7 @@ viewer.addEventListener("dblclick", e => { if (e.target.closest("#card")) return
 $("zin").onclick = () => zoomAt(1.6, vw() / 2, vh() / 2); $("zout").onclick = () => zoomAt(1 / 1.6, vw() / 2, vh() / 2); $("zfit").onclick = fit;
 addEventListener("resize", () => { apply(); drawTrack(); });
 function seg(ids, cb) { ids.forEach(id => $(id).onclick = () => { ids.forEach(j => $(j).setAttribute("aria-pressed", String(j === id))); cb(id); }); }
-seg(["b-parch", "b-terr"], id => { plate = id === "b-parch" ? "parch" : "terr"; baseImg.src = plate === "parch" ? "img/parchment_4096.jpg" : "img/terrain_4096.jpg"; apply(); });
+seg(["b-parch", "b-terr"], id => { plate = id === "b-parch" ? "parch" : "terr"; baseImg.src = `tiles/${plate === "parch" ? "civ_parchment_base" : "civ_realistic_base"}/o.webp`; apply(); });
 seg(["c-type", "c-realm", "c-none"], id => { cmode = id === "c-type" ? "type" : id === "c-realm" ? "realm" : "none"; buildColours(); apply(); });
 
 // ======================================================================= essays (built from data)
@@ -721,7 +732,7 @@ const fontsReady = Promise.all(['16px "IM Fell English"', 'italic 16px "IM Fell 
     if (TL[TL.length - 1] < A.t_end) TL.push(A.t_end);
     stage.style.width = W + "px"; stage.style.height = H + "px"; baseImg.width = W; baseImg.height = H;
     baseImg.onload = () => { $("busy").hidden = true; fit(); };
-    baseImg.src = "img/parchment_4096.jpg";
+    baseImg.src = "tiles/civ_parchment_base/o.webp";
     await fontsReady; wcache.clear();
     $("slider").max = TL.length - 1; ti = TL.length - 1;
     applyLang(location.hash === "#zh" ? "zh" : "en");

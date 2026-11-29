@@ -5,9 +5,9 @@
 const $ = id => document.getElementById(id);
 const W = 8192, H = 4096, SMAX = 2.4;
 const PLATES = {
-  parchment: {src: "img/civ_parchment_base_4096.jpg", tile: "civ_parchment_base", note: "羊皮卷：城堡是首都，木筋屋和村落是城镇，码头和灯塔是港口，小教堂是小镇；朱红遗迹是四个古国的起源地。红褐色虚线是陆路，蓝色虚线是海路。"},
-  terrain: {src: "img/civ_realistic_base_4096.jpg", tile: "civ_realistic_base", note: "地形图：浅色拼布田块是农田，灰褐色斑块是城镇建成区；浅色实线是道路，白色虚线是海路。"},
-  time: {src: "img/base_realistic_4096.jpg", tile: "base_realistic", note: "文明进程：颜色越暖越浓，人口越密；黄点是当年腹地人口最多的城市。拖动滑块或点播放，看第 250 年到第 8000 年的变化。"}
+  parchment: {src: "tiles/civ_parchment_base/o.webp", tile: "civ_parchment_base", note: "羊皮卷：城堡是首都，木筋屋和村落是城镇，码头和灯塔是港口，小教堂是小镇；朱红遗迹是四个古国的起源地。红褐色虚线是陆路，蓝色虚线是海路。"},
+  terrain: {src: "tiles/civ_realistic_base/o.webp", tile: "civ_realistic_base", note: "地形图：浅色拼布田块是农田，灰褐色斑块是城镇建成区；浅色实线是道路，白色虚线是海路。"},
+  time: {src: "tiles/realistic/o.webp", tile: "realistic", note: "文明进程：颜色越暖越浓，人口越密；黄点是当年腹地人口最多的城市。拖动滑块或点播放，看第 250 年到第 8000 年的变化。"}
 };
 const HINT = " 地名随缩放变化：远看是大洲和大洋，放大后出现河流、山脉、城市，再放大能看到支流、小湖和小镇。鼠标移到地名或图标上（手机上点一下）可以看详情。";
 let focusF = null;                                                        // feature chosen in the gazetteer: drawn first and highlighted
@@ -25,19 +25,29 @@ const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 function clampView() { s = cl(s, fitS() * 0.95, SMAX); const Wd = W * s, Hd = H * s;
   tx = Wd < vw() ? (vw() - Wd) / 2 : Math.min(0, Math.max(vw() - Wd, tx)); ty = Hd < vh() ? (vh() - Hd) / 2 : Math.min(0, Math.max(vh() - Hd, ty)); }
 let raf = 0;
-// zoomed in: 2048-px tiles of the 8192 base, only those on screen (keeps memory low; an 8192 image alone is ~134 MB decoded)
-const TILES = new Map();
-function updateTiles() {
-  const want = new Set(), name = PLATES[plate].tile;
-  if (s > 0.46) for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) {
-    const x0 = tx + s * i * 2048, y0 = ty + s * j * 2048;
-    if (x0 + s * 2048 > 0 && y0 + s * 2048 > 0 && x0 < vw() && y0 < vh()) want.add(`${name}_${i}_${j}`);
+// tile pyramid (tiles/manifest.json, frame px = 8192-wide map): o.webp always (f=0.5); f=1 2048-px tiles and, for the
+// 16384 renders, f=2 1024-px tiles, only those on screen; finer tiles replace coarser ones once they have loaded.
+let TMAN = {}; const TILES = new Map();
+fetch("tiles/manifest.json").then(r => r.json()).then(m => { TMAN = m; apply(); }).catch(() => {});
+function updateTilesFor(name, host, before) {
+  const m = TMAN[name], want = new Map();
+  if (m) {
+    const need = s * Math.min(window.devicePixelRatio || 1, 2); let lv = null;
+    for (const L of m.levels) if (L.f >= 1 && need > L.f * 0.55) lv = L;
+    if (lv) { const cov = lv.T / lv.f;
+      for (let j = 0; j < lv.ny; j++) for (let i = 0; i < lv.nx; i++) {
+        const x0 = tx + s * i * cov, y0 = ty + s * j * cov;
+        if (x0 + s * cov > 0 && y0 + s * cov > 0 && x0 < vw() && y0 < vh()) want.set(`${name}/${lv.f}/${i}_${j}`, [lv, i, j]); } }
   }
-  for (const [key, el] of TILES) if (!want.has(key)) { el.removeAttribute("src"); el.remove(); TILES.delete(key); }
-  for (const key of want) if (!TILES.has(key)) { const m = key.match(/_(\d)_(\d)$/), i = +m[1], j = +m[2], el = new Image(); el.draggable = false; el.alt = "";
-    el.style.cssText = `position:absolute;left:${i * 2048}px;top:${j * 2048}px;width:2048px;height:2048px`; el.src = `img/tiles/${key}.jpg`;
-    stage.insertBefore(el, era); TILES.set(key, el); }
+  let pending = false; for (const key of want.keys()) { const el = TILES.get(key); if (!el || !el.complete) pending = true; }
+  for (const [key, el] of TILES) if (!want.has(key) && (!pending || !key.startsWith(name + "/"))) { el.removeAttribute("src"); el.remove(); TILES.delete(key); }
+  for (const [key, [L, i, j]] of want) if (!TILES.has(key)) {
+    const cov = L.T / L.f, el = new Image(); el.draggable = false; el.alt = ""; el.decoding = "async";
+    el.style.cssText = `position:absolute;left:${i * cov}px;top:${j * cov}px;width:${Math.min(cov, m.w - i * cov)}px;height:${Math.min(cov, m.h - j * cov)}px;max-width:none`;
+    el.onload = el.onerror = () => apply();
+    el.src = `tiles/${key}.webp`; before ? host.insertBefore(el, before) : host.append(el); TILES.set(key, el); }
 }
+function updateTiles() { updateTilesFor(PLATES[plate].tile, stage, era); }
 function apply() { clampView(); stage.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; if (!raf) raf = requestAnimationFrame(() => { raf = 0; updateTiles(); draw(); }); }
 function zoomAt(f, cx, cy) { const ns = cl(s * f, fitS() * 0.95, SMAX), k = ns / s; tx = cx - (cx - tx) * k; ty = cy - (cy - ty) * k; s = ns; apply(); }
 function fit() { s = fitS(); tx = (vw() - W * s) / 2; ty = (vh() - H * s) / 2; apply(); }
