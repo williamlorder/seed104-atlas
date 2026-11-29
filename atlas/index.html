@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<title>Seed 104 星球图集</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the map is the hero — a pannable globe sheet with a layer rail above, a live probe bar below,
+   and a superlatives index beside it; supporting climate figures follow as an atlas appendix. */
+:root {
+  --bg: #eef1ef; --panel: #ffffff; --fg: #17262b; --muted: #5a6b70; --line: #d3dbda;
+  --accent: #1f6f8b; --accent-ink: #ffffff; --ochre: #a86a12; --sea: #14263a; --chip: #e3e9e8;
+  --f-display: "Space Grotesk", "Avenir Next", system-ui, sans-serif;
+  --f-body: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1517; --panel: #142124; --fg: #dce6e5; --muted: #8fa3a6; --line: #24363a;
+  --accent: #5fb7d0; --accent-ink: #08181d; --ochre: #e0a54a; --sea: #0a1622; --chip: #1b2c30; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d1517; --panel: #142124; --fg: #dce6e5; --muted: #8fa3a6; --line: #24363a;
+  --accent: #5fb7d0; --accent-ink: #08181d; --ochre: #e0a54a; --sea: #0a1622; --chip: #1b2c30; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px }
+.wrap { max-width: 1480px; margin: 0 auto }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0 }
+h1 { font-size: clamp(28px, 4vw, 44px); letter-spacing: -0.01em }
+h2 { font-size: 24px; margin-bottom: 6px }
+h3 { font-size: 16px }
+p { margin: 0 }
+.muted { color: var(--muted) }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent) }
+header.top { display: grid; gap: 10px; padding-block: 28px 18px }
+.sub { max-width: 68ch; color: var(--muted) }
+.stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px }
+.stat { background: var(--chip); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-variant-numeric: tabular-nums }
+.stat b { font-family: var(--f-mono); font-weight: 500 }
+
+.atlas { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start }
+@media (max-width: 1000px) { .atlas { grid-template-columns: minmax(0, 1fr) } }
+.rail { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px }
+.rail button, .toggles label { font: 500 13px var(--f-body); border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+  border-radius: 999px; padding: 6px 12px; cursor: pointer }
+.rail button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
+.rail button:focus-visible, .ctrl button:focus-visible, .fact:focus-visible, .toggles input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px }
+.viewer { position: relative; height: clamp(360px, 66vh, 820px); background: var(--sea); border-radius: 10px; overflow: hidden;
+  touch-action: none; cursor: grab; user-select: none }
+.viewer.dragging { cursor: grabbing }
+.stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform }
+.stage img { display: block; max-width: none; image-rendering: auto }
+.ov { position: absolute; inset: 0; pointer-events: none }
+.ov svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.mk { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 4px }
+.mk .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #111; background: #fff; flex: none }
+.mk .tri { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 12px solid #fff;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) }
+.mk.top .tri { border-bottom-color: #ff4040; border-left-width: 9px; border-right-width: 9px; border-bottom-width: 15px }
+.mk .lab { font: 600 12px var(--f-body); color: #111; background: rgba(255, 255, 255, .86); border-radius: 4px; padding: 1px 5px; white-space: nowrap }
+.rg { position: absolute; transform: translate(-50%, -50%); font: 600 12px var(--f-body); color: #fff; border-radius: 5px;
+  padding: 2px 7px; white-space: nowrap; pointer-events: auto; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, .4) }
+.ctrl { position: absolute; right: calc(10px + env(safe-area-inset-right, 0px)); top: 10px; display: grid; gap: 6px }
+.ctrl button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(10, 20, 28, .72);
+  color: #fff; font: 600 18px var(--f-body); cursor: pointer }
+.loading { position: absolute; left: 12px; top: 12px; font: 500 12px var(--f-mono); color: #fff; background: rgba(0, 0, 0, .55);
+  padding: 4px 8px; border-radius: 6px }
+.probe { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 2px 0; font: 13px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--muted) }
+.probe b { color: var(--fg); font-weight: 500 }
+.layer-desc { margin-top: 8px; max-width: 80ch; color: var(--muted); font-size: 14px }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 10px; font-size: 12px }
+.legend span { display: inline-flex; align-items: center; gap: 5px }
+.legend i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; border: 1px solid rgba(0, 0, 0, .25) }
+.ramp { height: 12px; width: min(320px, 100%); border-radius: 3px; background: linear-gradient(90deg, #fcfdbf, #fc8961, #b73779, #51127c, #000004) }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px }
+.toggles label { display: inline-flex; align-items: center; gap: 6px }
+.toggles input { accent-color: var(--accent) }
+
+aside.index { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px;
+  max-height: calc(66vh + 120px); overflow: auto }
+@media (max-width: 1000px) { aside.index { max-height: none } }
+.group h3 { font-size: 13px; font-family: var(--f-mono); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 6px }
+.fact { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line);
+  padding: 7px 2px; color: var(--fg); font: inherit; cursor: pointer }
+.fact:hover { background: var(--chip) }
+.fact .v { font-family: var(--f-mono); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right }
+.fact .w { grid-column: 1 / -1; font-size: 12px; color: var(--muted) }
+
+section.block { margin-top: 44px; display: grid; gap: 14px }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px }
+figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 8px; min-width: 0 }
+figure img { width: 100%; height: auto; border-radius: 6px; background: #fff }
+figcaption { font-size: 13px; color: var(--muted) }
+figure.wide { grid-column: 1 / -1 }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px }
+.note { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 6px; min-width: 0 }
+.note p, .note li { font-size: 14px; color: var(--muted) }
+.note ul { margin: 0; padding-left: 18px }
+table.tiny { border-collapse: collapse; font-size: 13px; width: 100% }
+table.tiny td { border-top: 1px solid var(--line); padding: 5px 4px; font-variant-numeric: tabular-nums }
+table.tiny td:last-child { text-align: right; font-family: var(--f-mono) }
+.tbl { overflow-x: auto }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <span class="eyebrow">程序生成的类地行星 · 8192 × 4096 · 每像素约 5 km</span>
+    <h1>Seed 104 星球图集</h1>
+    <p class="sub">地形来自板块构造模拟和河流侵蚀，气候来自简化全球气候模式 ExoPlaSim，河网按降水汇流算出。拖动、滚轮或双指缩放地图，鼠标经过时下方显示该点的海拔和气候。点右侧清单可以跳到对应位置。</p>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div class="atlas">
+    <div style="min-width:0">
+      <div class="rail" id="rail" role="toolbar" aria-label="地图图层"></div>
+      <div class="viewer" id="viewer" aria-label="可缩放的星球地图">
+        <div class="stage" id="stage"><img id="mapimg" alt="Seed 104 地图" draggable="false"></div>
+        <div class="ov" id="ov"><svg id="ovsvg"></svg></div>
+        <div class="loading" id="loading" hidden>加载图层…</div>
+        <div class="ctrl">
+          <button id="zin" aria-label="放大">+</button>
+          <button id="zout" aria-label="缩小">−</button>
+          <button id="zfit" aria-label="复位" style="font-size:14px">⤢</button>
+        </div>
+      </div>
+      <div class="probe" id="probe"><span>把鼠标移到地图上查看该点数据</span></div>
+      <div class="toggles">
+        <label><input type="checkbox" id="t-peaks" checked><span>高峰</span></label>
+        <label><input type="checkbox" id="t-river" checked><span>最长河</span></label>
+        <label><input type="checkbox" id="t-ext" checked><span>气候极值</span></label>
+        <label><input type="checkbox" id="t-reg"><span>地貌区</span></label>
+        <label><input type="checkbox" id="t-hearth"><span>农业起源地候选</span></label>
+      </div>
+      <p class="layer-desc" id="ldesc"></p>
+      <div id="legend"></div>
+    </div>
+    <aside class="index" id="index" aria-label="地理之最"></aside>
+  </div>
+
+  <section class="block">
+    <div><span class="eyebrow">气候</span><h2>五种气候下的同一颗星球</h2>
+      <p class="muted" style="max-width:75ch">同一份地形，在不同的 CO₂ 浓度、自转轴倾角和自转速度下各跑到能量平衡。每一行从左到右依次是年均温、年降水、季节温差和 Köppen 分区。</p></div>
+    <div class="figs">
+      <figure class="wide"><a href="img/scenarios.jpg" target="_blank" rel="noopener"><img src="img/scenarios.jpg" alt="五种气候情景对比" loading="lazy"></a>
+        <figcaption>地球基准 6.5 °C；冰期 3.0 °C；温室 18.2 °C，极地气候从 41% 降到 22%；倾角 45° 时 17.9 °C，两极冰盖几乎消失，但季节温差极大；慢自转时降水更多。</figcaption></figure>
+      <figure><img src="img/seasons.gif" alt="12 个月气温和降水动画" loading="lazy">
+        <figcaption>12 个月的季节变化。上行是地球式 23° 倾角，下行是 45° 倾角；白线是 0 °C 冰冻线，右侧是降水带的季节摆动。</figcaption></figure>
+      <figure><a href="img/winds_base.jpg" target="_blank" rel="noopener"><img src="img/winds_base.jpg" alt="地球基准风场" loading="lazy"></a>
+        <figcaption>近地面风场和海平面气压（年均、1 月、7 月）。可以看到赤道信风、中纬度西风带，以及大陆上冬季高压、夏季低压形成的季风。这个模型没有洋流。</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="block">
+    <div><span class="eyebrow">精细化</span><h2>河流侵蚀与地形降水</h2></div>
+    <div class="figs">
+      <figure><a href="img/erosion_compare.jpg" target="_blank" rel="noopener"><img src="img/erosion_compare.jpg" alt="侵蚀前后对比" loading="lazy"></a>
+        <figcaption>左边是原始地形，右边是稳态河流侵蚀后的地形：山脉变成树枝状的山脊和山谷，大尺度格局和海岸线保持不变。</figcaption></figure>
+      <figure><a href="img/precip_compare.jpg" target="_blank" rel="noopener"><img src="img/precip_compare.jpg" alt="地形降水前后对比" loading="lazy"></a>
+        <figcaption>年降水对比：上排左边是气候模式插值，右边加上了 Smith–Barstad 地形降水；下排是放大的山区，迎风坡多雨，背风坡是雨影。降水在每个约 600 km 的网格内守恒。</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="block">
+    <div><span class="eyebrow">人文 · 初步</span><h2>前工业时代能养活多少人</h2>
+      <p class="muted" style="max-width:75ch">机理模型，不用任何外部人口数据：农业单产按生长季、干燥度、温度和河湖灌溉估算，再按坡度给出可耕地比例、按口粮需求换算成人口密度，另加草原游牧和沿岸渔业。农业部分的缩放系数用地球校准：同一模型在地球上的总量对上公元 1500 年前后的约 5 亿人。seed 104 的总量约 4.7 亿。坡度按排名映射到地球的坡度分布，抵消侵蚀地形整体偏陡的影响。湖泊按水体处理。在地图上切换到"人口承载力"图层可以查看。</p></div>
+    <div class="figs">
+      <figure><a href="img/earth_capacity.jpg" target="_blank" rel="noopener"><img src="img/earth_capacity.jpg" alt="地球上的同一模型" loading="lazy"></a>
+        <figcaption>同一模型在地球上的检验。真实的 10 个农业起源地在起源地评分中平均位于前约 15%：黄河 97、西非萨赫勒 95、长江 93、两河 92、安第斯 92（百分位）。尼罗河这类沙漠中的窄河谷得分偏低（66），是已知的弱点。另外，模型给出的人口分布偏平均，最稠密地区的密度偏低。</figcaption></figure>
+      <div class="note"><h3>seed 104 的农业起源地候选</h3><div class="tbl"><table class="tiny" id="hearths"></table></div>
+        <p>候选地按"周边承载力 × 灌溉比重 × 半干旱程度 × 温暖程度"评分，并且彼此相距 1500 km 以上。点表格里的一行可以在地图上定位。</p></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div><span class="eyebrow">方法</span><h2>这颗星球是怎么算出来的</h2></div>
+    <div class="notes">
+      <div class="note"><h3>地形</h3><p>WorldEngine 板块构造模拟（seed 104，12 块板块，1024×512），放大到 8192×4096 后做稳态河流侵蚀：坡度 ∝ 抬升率 × 汇水面积<sup>−0.45</sup>。3500 m 以上平滑压缩，最高约 8.7 km。</p></div>
+      <div class="note"><h3>气候</h3><p>ExoPlaSim 简化全球气候模式，T21 网格，CO₂ 280 ppm、倾角 23.44°，跑到能量平衡；板状海洋，没有洋流。降尺度时气温按 −6.5 °C/km 做海拔修正，降水用逐月风场驱动的线性地形降水模型。</p></div>
+      <div class="note"><h3>河网与湖泊</h3><p>在侵蚀后的地形上做优先洪泛填洼、D8 汇流和降水加权的流量累积；保留 15 个最大的盆地作为湖泊。</p></div>
+      <div class="note"><h3>风格地图素材</h3><ul><li>海怪：奥劳斯·马格努斯《海图》（1539）、明斯特《宇宙志》，均为公有领域</li><li>帆船、鲸：Pearson Scott Foresman 线描，公有领域</li><li>标题字体：IM Fell English（SIL OFL）</li></ul></div>
+      <div class="note"><h3>需要知道的局限</h3><ul><li>气候模式网格约 600 km，局地细节靠降尺度补出</li><li>最冷 −125 °C、最干 0.4 mm/年这两个点在 7–8 km 高的极地冰盖山顶，属于外推结果</li><li>最大"湖"有 177 万 km²，更接近一片内海</li><li>人文结果是初步的，只表示承载上限，不是人口预测</li></ul></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+"use strict";
+const KN = ["Af","Am","Aw","BWh","BWk","BSh","BSk","Csa","Csb","Csc","Cwa","Cwb","Cwc","Cfa","Cfb","Cfc","Dsa","Dsb","Dsc","Dsd","Dwa","Dwb","Dwc","Dwd","Dfa","Dfb","Dfc","Dfd","ET","EF"];
+const KC = {Af:"#0000FF",Am:"#0078FF",Aw:"#46AAFA",BWh:"#FF0000",BWk:"#FF9696",BSh:"#F5A500",BSk:"#FFDC64",Csa:"#FFFF00",Csb:"#C8C800",Csc:"#969600",Cwa:"#96FF96",Cwb:"#64C864",Cwc:"#329632",Cfa:"#C8FF50",Cfb:"#64FF50",Cfc:"#32C800",Dsa:"#FF00FF",Dsb:"#C800C8",Dsc:"#963296",Dsd:"#966496",Dwa:"#AAAFFF",Dwb:"#5A78DC",Dwc:"#4B50B4",Dwd:"#320087",Dfa:"#00FFFF",Dfb:"#37C8FF",Dfc:"#007D7D",Dfd:"#00465F",ET:"#B2B2B2",EF:"#666666"};
+const KZ = {Af:"热带雨林",Am:"热带季风",Aw:"热带草原",BWh:"炎热沙漠",BWk:"寒冷沙漠",BSh:"炎热草原",BSk:"寒冷草原",Csa:"地中海式（炎夏）",Csb:"地中海式（暖夏）",Csc:"地中海式（凉夏）",Cwa:"亚热带季风",Cwb:"亚热带高原",Cwc:"凉夏冬干",Cfa:"亚热带湿润",Cfb:"温带海洋性",Cfc:"亚寒带海洋性",Dsa:"夏干大陆性（炎夏）",Dsb:"夏干大陆性（暖夏）",Dsc:"夏干亚寒带",Dsd:"夏干极寒",Dwa:"季风大陆性（炎夏）",Dwb:"季风大陆性（暖夏）",Dwc:"冬干亚寒带",Dwd:"冬干极寒",Dfa:"湿润大陆性（炎夏）",Dfb:"湿润大陆性（暖夏）",Dfc:"亚寒带针叶林",Dfd:"极寒针叶林",ET:"苔原",EF:"冰原"};
+const LAYERS = [
+  {id:"realistic", name:"写实 · 气候", src:"img/realistic.jpg", w:8192, h:4096, desc:"主地图。陆地按精细化后的 Köppen 气候着色（写实色），叠加山体阴影、河网和 15 个大湖。"},
+  {id:"biome", name:"写实 · 生物群系", src:"img/biome.jpg", w:8192, h:4096, desc:"同一地形，陆地按 WorldEngine 原始的生物群系着色。"},
+  {id:"portolan-clean", name:"大航海 · 简洁", src:"img/portolan_clean.jpg", w:8192, h:4096, desc:"大航海时代风格，只有地图、帆船、鲸和海怪（公有领域古版画）。"},
+  {id:"portolan-full", name:"大航海 · 完整", src:"img/portolan_full.jpg", w:8792, h:4696, inset:{x:300,y:300,w:8192,h:4096}, desc:"完整版波特兰海图：经纬度刻度边框、回归线与极圈、32 方位罗盘线、标题框和比例尺。"},
+  {id:"fantasy", name:"奇幻羊皮纸", src:"img/fantasy.jpg", w:8192, h:4096, desc:"手绘奇幻风格：山形符号、树木、墨线海岸与波纹、指北针。"},
+  {id:"iceage", name:"冰期", src:"img/iceage.jpg", w:8192, h:4096, desc:"海平面下降 120 m、冰期气候（CO₂ 180 ppm）。红虚线是现代海岸线，暖色是新露出的大陆架。"},
+  {id:"koppen", name:"Köppen 分区", src:"img/koppen.jpg", w:8192, h:4096, legend:"koppen", desc:"Köppen–Geiger 气候分区（标准配色），8192 分辨率，含地形降水。"},
+  {id:"capacity", name:"人口承载力", src:"img/capacity_layer.jpg", w:4096, h:2048, legend:"capacity", hearth:true, desc:"前工业时代人口承载上限（人/km²，对数色标）。全球总量按地球校准为约 4.7 亿人，湖泊按水体处理。星标是农业起源地候选。"}
+];
+const $ = id => document.getElementById(id);
+const viewer = $("viewer"), stage = $("stage"), img = $("mapimg"), ov = $("ov"), svg = $("ovsvg");
+let L = LAYERS[0], s = 1, tx = 0, ty = 0, sMin = 0.05, geo = null, summ = null, probe = null;
+const mapRect = l => l.inset || {x:0, y:0, w:l.w, h:l.h};
+const toImg = (lon, lat) => { const r = mapRect(L); return [r.x + (lon / 360) * r.w, r.y + ((90 - lat) / 180) * r.h]; };
+const toScr = (lon, lat) => { const [x, y] = toImg(lon, lat); return [tx + s * x, ty + s * y]; };
+const vw = () => viewer.clientWidth, vh = () => viewer.clientHeight;
+
+function fitScale(l) { return Math.min(vw() / l.w, vh() / l.h); }
+function clamp() {
+  sMin = fitScale(L) * 0.9; s = Math.max(sMin, Math.min(s, fitScale(L) * 40));
+  const W = L.w * s, H = L.h * s;
+  tx = W < vw() ? (vw() - W) / 2 : Math.min(0, Math.max(vw() - W, tx));
+  ty = H < vh() ? (vh() - H) / 2 : Math.min(0, Math.max(vh() - H, ty));
+}
+let raf = 0;
+function apply() { clamp(); stage.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawOverlay(); }); }
+function zoomAt(f, cx, cy) { const ns = Math.max(sMin, Math.min(s * f, fitScale(L) * 40)); const k = ns / s; tx = cx - (cx - tx) * k; ty = cy - (cy - ty) * k; s = ns; apply(); }
+function fit() { s = fitScale(L); tx = (vw() - L.w * s) / 2; ty = (vh() - L.h * s) / 2; apply(); }
+function flyTo(lon, lat, zoomFactor = 6) {
+  const target = fitScale(L) * zoomFactor; const [x, y] = toImg(lon, lat);
+  const end = {s: target, tx: vw() / 2 - target * x, ty: vh() / 2 - target * y}, st = {s, tx, ty};
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, t0 = performance.now(), D = reduce ? 0 : 650;
+  const step = now => { const u = D ? Math.min(1, (now - t0) / D) : 1, e = u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+    s = st.s + (end.s - st.s) * e; tx = st.tx + (end.tx - st.tx) * e; ty = st.ty + (end.ty - st.ty) * e; apply(); if (u < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+  viewer.scrollIntoView({block: "nearest", behavior: reduce ? "auto" : "smooth"});
+}
+
+// ---------- layers
+const rail = $("rail");
+LAYERS.forEach(l => { const b = document.createElement("button"); b.textContent = l.name; b.id = "layer-" + l.id; b.setAttribute("aria-pressed", "false");
+  b.onclick = () => { setLayer(l.id); try { history.replaceState(null, "", "#" + l.id); } catch (e) {} }; rail.appendChild(b); });
+function setLayer(id) {
+  const nl = LAYERS.find(l => l.id === id) || LAYERS[0];
+  let keep = null;
+  if (img.complete && img.naturalWidth) { const r = mapRect(L); const cx = (vw() / 2 - tx) / s, cy = (vh() / 2 - ty) / s;
+    keep = {lon: (cx - r.x) / r.w * 360, lat: 90 - (cy - r.y) / r.h * 180, span: (vw() / s) / r.w}; }
+  L = nl;
+  rail.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.id === "layer-" + L.id)));
+  $("ldesc").textContent = L.desc; renderLegend();
+  if (L.hearth) $("t-hearth").checked = true;
+  stage.style.width = L.w + "px"; stage.style.height = L.h + "px"; img.width = L.w; img.height = L.h;
+  $("loading").hidden = false;
+  img.onload = () => { $("loading").hidden = true;
+    if (keep) { const r = mapRect(L); s = vw() / (keep.span * r.w); const x = r.x + keep.lon / 360 * r.w, y = r.y + (90 - keep.lat) / 180 * r.h; tx = vw() / 2 - s * x; ty = vh() / 2 - s * y; apply(); }
+    else fit(); };
+  img.src = L.src;
+}
+function renderLegend() {
+  const el = $("legend");
+  if (L.legend === "koppen") el.innerHTML = '<div class="legend">' + KN.map(k => `<span><i style="background:${KC[k]}"></i>${k} ${KZ[k]}</span>`).join("") + "</div>";
+  else if (L.legend === "capacity") el.innerHTML = '<div class="legend" style="align-items:center"><span>0.03</span><div class="ramp"></div><span>&gt;30 人/km²</span></div>';
+  else el.innerHTML = "";
+}
+
+// ---------- pan / zoom
+const ptrs = new Map(); let last = null, pinch0 = null;
+viewer.addEventListener("pointerdown", e => { if (e.target.closest(".ctrl,.mk,.rg")) return; viewer.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.offsetX, e.offsetY]);
+  viewer.classList.add("dragging"); last = [e.clientX, e.clientY]; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = {d: Math.hypot(a[0] - b[0], a[1] - b[1]), s}; } });
+viewer.addEventListener("pointermove", e => {
+  const rect = viewer.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top;
+  showProbe(px, py);
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, [px, py]);
+  if (ptrs.size === 2 && pinch0) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    zoomAt((pinch0.s * d / pinch0.d) / s, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return; }
+  tx += e.clientX - last[0]; ty += e.clientY - last[1]; last = [e.clientX, e.clientY]; apply(); });
+const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = null; if (!ptrs.size) viewer.classList.remove("dragging"); };
+viewer.addEventListener("pointerup", up); viewer.addEventListener("pointercancel", up);
+viewer.addEventListener("wheel", e => { e.preventDefault(); const r = viewer.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+viewer.addEventListener("dblclick", e => { const r = viewer.getBoundingClientRect(); zoomAt(2, e.clientX - r.left, e.clientY - r.top); });
+$("zin").onclick = () => zoomAt(1.6, vw() / 2, vh() / 2); $("zout").onclick = () => zoomAt(1 / 1.6, vw() / 2, vh() / 2); $("zfit").onclick = fit;
+addEventListener("resize", () => apply());
+
+// ---------- probe readout
+function showProbe(px, py) {
+  if (!probe) return; const r = mapRect(L); const x = (px - tx) / s, y = (py - ty) / s;
+  const lon = (x - r.x) / r.w * 360, lat = 90 - (y - r.y) / r.h * 180;
+  if (lon < 0 || lon >= 360 || lat <= -90 || lat > 90) { $("probe").innerHTML = "<span>地图范围外</span>"; return; }
+  const j = Math.min(1023, Math.floor(lon / 360 * 1024)), i = Math.min(511, Math.floor((90 - lat) / 180 * 512)), q = (i * 1024 + j) * 4;
+  const A = probe.a, B = probe.b;
+  const el = ((A[q] << 8) | A[q + 1]) - 32768, kc = A[q + 2], t = B[q] * 0.7 - 140, p = (B[q + 1] << 8) | B[q + 2];
+  const ll = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"}  ${lon.toFixed(2)}°E`;
+  if (kc === 255) { $("probe").innerHTML = `<span><b>${ll}</b></span><span>海洋 · 水深 <b>${Math.abs(el).toLocaleString()} m</b></span>`; return; }
+  const kname = kc === 254 ? "湖泊" : (KN[kc] ? `${KN[kc]} ${KZ[KN[kc]]}` : "—");
+  $("probe").innerHTML = `<span><b>${ll}</b></span><span>海拔 <b>${el.toLocaleString()} m</b></span><span>气候 <b>${kname}</b></span><span>年均温 <b>${t.toFixed(1)} °C</b></span><span>年降水 <b>${p.toLocaleString()} mm</b></span>`;
+}
+
+// ---------- overlay: markers, regions, river
+const RN = {mountain_ranges: ["山脉", "#4a4f55"], plateaus: ["高原", "#8c564b"], plains: ["平原", "#2e8b57"], deserts: ["沙漠", "#c08a10"],
+  rainforests: ["雨林", "#11632f"], ice_sheets: ["冰盖", "#4a90b8"], lakes: ["湖", "#1f6fb2"]};
+const ORD = ["最大", "第二大", "第三大"];
+const EXT = [["hottest_month_max", "最热", "°C"], ["coldest_inhabitable_month_min", "最冷可居住地", "°C"], ["coldest_month_min", "最冷（山顶）", "°C"], ["driest", "最干", "mm/年"], ["wettest", "最湿", "mm/年"]];
+function el(cls, html, lon, lat, onclick, style) { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; d.dataset.lon = lon; d.dataset.lat = lat;
+  if (style) d.style.cssText = style; d.onclick = onclick || (() => flyTo(lon, lat)); d.tabIndex = -1; ov.appendChild(d); return d; }
+function buildOverlay() {
+  ov.querySelectorAll(".mk,.rg").forEach(n => n.remove()); if (!geo) return;
+  const P = geo.points, R = geo.regions;
+  if ($("t-peaks").checked) P.highest_peaks.slice(0, 10).forEach((p, i) => el("mk" + (i ? "" : " top"), `<span class="tri"></span>${i < 5 ? `<span class="lab">${i ? "" : "最高峰 "}${p.elev_m.toLocaleString()} m</span>` : ""}`, p.lon, p.lat));
+  if ($("t-ext").checked) { EXT.forEach(([k, n, u]) => { const q = P[k]; if (q) el("mk", `<span class="dot" style="background:#ffb000"></span><span class="lab">${n} ${q.value.toLocaleString()} ${u}</span>`, q.lon, q.lat); });
+    const d = P.deepest_ocean; el("mk", `<span class="dot" style="background:#1b2f80"></span><span class="lab">最深海沟 ${d.depth_m.toLocaleString()} m</span>`, d.lon, d.lat); }
+  if ($("t-river").checked) { const r = P.rivers[0]; el("mk", `<span class="dot" style="background:#00d5ff"></span><span class="lab">最长河 ${r.length_km.toLocaleString()} km · 河口</span>`, r.mouth[1], r.mouth[0]); }
+  if ($("t-reg").checked) Object.entries(RN).forEach(([k, [n, c]]) => (R[k] || []).slice(0, 3).forEach((r, i) =>
+    el("rg", `${ORD[i]}${n} ${(r.area_km2 / 1e4).toFixed(0)} 万 km²`, r.lon, r.lat, null, `background:${c};font-size:${i ? 11 : 13}px`)));
+  if ($("t-hearth").checked && summ) summ.hearths.slice(0, 6).forEach((h, i) => el("mk", `<span style="font-size:20px;color:#00e5ff;text-shadow:0 0 2px #000">★</span><span class="lab">起源地候选 ${i + 1}</span>`, h.lon, h.lat));
+  drawOverlay();
+}
+function drawOverlay() {
+  ov.querySelectorAll(".mk,.rg").forEach(n => { const [x, y] = toScr(+n.dataset.lon, +n.dataset.lat);
+    n.style.left = x + "px"; n.style.top = y + "px"; n.style.display = (x < -200 || y < -50 || x > vw() + 200 || y > vh() + 50) ? "none" : ""; });
+  if (geo && $("t-river").checked) { const pts = geo.points.rivers[0].path_lat_lon.map(([la, lo]) => toScr(lo, la).map(v => v.toFixed(1)).join(",")).join(" ");
+    svg.innerHTML = `<polyline points="${pts}" fill="none" stroke="#00e5ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`; }
+  else svg.innerHTML = "";
+}
+["t-peaks", "t-river", "t-ext", "t-reg", "t-hearth"].forEach(id => $(id).addEventListener("change", buildOverlay));
+
+// ---------- index (superlatives)
+function fact(name, val, where, lon, lat) { const b = document.createElement("button"); b.className = "fact";
+  b.innerHTML = `<span>${name}</span><span class="v">${val}</span><span class="w">${where}</span>`; b.onclick = () => flyTo(lon, lat); return b; }
+const fmtLL = (lat, lon) => `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? "N" : "S"} ${lon.toFixed(1)}°E`;
+function buildIndex() {
+  const P = geo.points, R = geo.regions, idx = $("index"); idx.innerHTML = "";
+  const group = (t, items) => { const g = document.createElement("div"); g.className = "group"; g.innerHTML = `<h3>${t}</h3>`; items.forEach(i => g.appendChild(i)); idx.appendChild(g); };
+  const pk = P.highest_peaks, r = P.rivers[0], d = P.deepest_ocean;
+  group("地形", [fact("最高峰", `${pk[0].elev_m.toLocaleString()} m`, fmtLL(pk[0].lat, pk[0].lon), pk[0].lon, pk[0].lat),
+    fact("最深海沟", `${d.depth_m.toLocaleString()} m`, fmtLL(d.lat, d.lon), d.lon, d.lat),
+    fact("最长河", `${r.length_km.toLocaleString()} km`, `河口 ${fmtLL(r.mouth[0], r.mouth[1])}，源头海拔 ${r.source_elev_m.toLocaleString()} m`, r.mouth[1], r.mouth[0]),
+    ...pk.slice(1, 5).map((p, i) => fact(`第 ${i + 2} 高峰`, `${p.elev_m.toLocaleString()} m`, fmtLL(p.lat, p.lon), p.lon, p.lat))]);
+  group("气候极值", EXT.map(([k, n, u]) => { const q = P[k]; return fact(n, `${q.value.toLocaleString()} ${u}`, `${fmtLL(q.lat, q.lon)} · 海拔 ${q.elev_m.toLocaleString()} m · ${q.koppen}`, q.lon, q.lat); }));
+  group("区域（面积）", Object.entries({landmasses: ["大陆", ""], ...RN}).flatMap(([k, [n]]) => (R[k] || []).slice(0, k === "landmasses" ? 3 : 2).map((x, i) =>
+    fact(`${ORD[i]}${n}`, `${(x.area_km2 / 1e4).toFixed(0)} 万 km²`, fmtLL(x.lat, x.lon) + (x.mean_elev_m ? ` · 平均海拔 ${x.mean_elev_m} m` : "") + (x.highest_m ? ` · 最高 ${x.highest_m} m` : ""), x.lon, x.lat))));
+  $("stats").innerHTML = [["最高峰", `${pk[0].elev_m.toLocaleString()} m`], ["最长河", `${r.length_km.toLocaleString()} km`], ["最大湖", `${(R.lakes[0].area_km2 / 1e4).toFixed(0)} 万 km²`],
+    ["最大沙漠", `${(R.deserts[0].area_km2 / 1e4).toFixed(0)} 万 km²`], ["全球均温", "6.5 °C"], ["陆地降水", "1,083 mm/年"]].map(([a, b]) => `<span class="stat">${a} <b>${b}</b></span>`).join("");
+}
+function buildHearths() {
+  const t = $("hearths"); t.innerHTML = summ.hearths.slice(0, 6).map((h, i) => `<tr data-i="${i}" style="cursor:pointer"><td>#${i + 1}</td><td>${fmtLL(h.lat, h.lon)}</td><td>${h.capacity_150km} 人/km²</td></tr>`).join("");
+  t.querySelectorAll("tr").forEach(tr => tr.onclick = () => { const h = summ.hearths[+tr.dataset.i]; if (L.id !== "capacity") setLayer("capacity"); $("t-hearth").checked = true; buildOverlay(); setTimeout(() => flyTo(h.lon, h.lat, 5), 400); });
+}
+
+// ---------- boot
+const start = location.hash.slice(1);
+setLayer(LAYERS.some(l => l.id === start) ? start : "realistic");
+addEventListener("hashchange", () => { const h = location.hash.slice(1); if (LAYERS.some(l => l.id === h) && h !== L.id) setLayer(h); });
+fetch("img/geo_features.json").then(r => r.json()).then(j => { geo = j; buildIndex(); buildOverlay(); }).catch(() => { $("index").textContent = "地理之最数据加载失败，请刷新页面。"; });
+fetch("img/seed104_summary.json").then(r => r.json()).then(j => { summ = j; buildHearths(); buildOverlay(); }).catch(() => {});
+function loadPx(src) { return new Promise((ok, bad) => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+  const g = c.getContext("2d", {willReadFrequently: true}); g.drawImage(im, 0, 0); ok(g.getImageData(0, 0, im.width, im.height).data); }; im.onerror = bad; im.src = src; }); }
+Promise.all([loadPx("img/probe_a.png"), loadPx("img/probe_b.png")]).then(([a, b]) => { probe = {a, b}; }).catch(() => {});
+})();
+</script>
+</html>

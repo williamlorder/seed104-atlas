@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<title>The Classical Age</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600;700&family=ZCOOL+XiaoWei&display=swap">
+<style>
+/* Layout: an atlas room. A Prussian-ink masthead, then the working atlas (map + year track + realm inspector),
+   then the essays that explain it: six civilizations, the geography experiments, the chronicle, the voyage, the film. */
+:root {
+  --paper: #eef1f3; --sheet: #fafbfc; --ink: #13233a; --ink-2: #3b4a60; --muted: #677385; --rule: #d2d8e0; --chip: #e3e8ee;
+  --gold: #946a1a; --seal: #a8342c; --band: #13233a; --band-ink: #eef1f5; --band-muted: #a9b5c6; --focus: #c8901f;
+  --f-display: "IM Fell English SC", "IM Fell English", Georgia, serif; --f-fell: "IM Fell English", Georgia, serif;
+  --f-body: "Source Serif 4", Georgia, "Noto Serif SC", serif; --f-ui: "IBM Plex Sans Condensed", "Noto Serif SC", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --t-agrarian: #e34948; --t-hydraulic: #eda100; --t-maritime: #2a78d6; --t-steppe: #e87ba4; --t-highland: #1baf7a; --t-forest: #008300; --t-petty: #cdbea0;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0d131b; --sheet: #141c27; --ink: #e6eaf0; --ink-2: #c3cbd6; --muted: #8f9bad; --rule: #263244; --chip: #1c2633;
+  --gold: #d7a94b; --seal: #e36d61; --band: #091019; --band-ink: #e6eaf0; --band-muted: #93a1b4; --focus: #e2b04f;
+  --t-agrarian: #e66767; --t-hydraulic: #c98500; --t-maritime: #3987e5; --t-steppe: #d55181; --t-highland: #199e70; --t-forest: #0ca30c; --t-petty: #6f6552; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #0d131b; --sheet: #141c27; --ink: #e6eaf0; --ink-2: #c3cbd6; --muted: #8f9bad; --rule: #263244; --chip: #1c2633;
+  --gold: #d7a94b; --seal: #e36d61; --band: #091019; --band-ink: #e6eaf0; --band-muted: #93a1b4; --focus: #e2b04f;
+  --t-agrarian: #e66767; --t-hydraulic: #c98500; --t-maritime: #3987e5; --t-steppe: #d55181; --t-highland: #199e70; --t-forest: #0ca30c; --t-petty: #6f6552; color-scheme: dark }
+:root[lang="zh"] { --f-display: "ZCOOL XiaoWei", "Noto Serif SC", serif; --f-fell: "Noto Serif SC", serif; --f-body: "Noto Serif SC", "Source Serif 4", serif; --f-ui: "Noto Serif SC", "IBM Plex Sans Condensed", sans-serif }
+* { box-sizing: border-box }
+body { background: var(--paper); color: var(--ink); font: 16px/1.6 var(--f-body); margin: 0 }
+.wrap { max-width: 1480px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance }
+.eyebrow { font: 500 12px/1.2 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--gold) }
+button { font: inherit; color: inherit }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums }
+
+/* masthead */
+.mast { background: var(--band); color: var(--band-ink) }
+.mast .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 32px; padding-block: 22px 16px; align-items: end }
+.mast h1 { font: 400 clamp(36px, 5vw, 64px)/0.95 var(--f-display); letter-spacing: .02em }
+.mast .dek { color: var(--band-muted); max-width: 78ch; margin-top: 8px; font-size: 16px }
+.mast .eyebrow { color: #d6ac52 }
+.lang { display: flex; gap: 4px; align-self: start; justify-self: end }
+.lang button { background: transparent; border: 1px solid #44536b; color: var(--band-ink); border-radius: 4px; padding: 4px 10px; font: 500 13px var(--f-ui); cursor: pointer }
+.lang button[aria-pressed="true"] { background: #d6ac52; border-color: #d6ac52; color: #13233a }
+.figures { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 28px; border-top: 1px solid #2c3d57; padding-top: 12px }
+.figures div { display: grid; gap: 2px }
+.figures b { font: 500 22px var(--f-num); color: #fff; font-variant-numeric: tabular-nums }
+.mast .figures span { font: 12px var(--f-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--band-muted) }
+
+/* atlas */
+.atlas { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 18px; padding-block: 22px 8px; align-items: start }
+@media (max-width: 1100px) { .atlas { grid-template-columns: minmax(0, 1fr) } }
+.tools { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 10px }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; background: var(--sheet) }
+.seg button { border: 0; background: transparent; padding: 6px 12px; font: 500 13px var(--f-ui); cursor: pointer; color: var(--ink-2) }
+.seg button + button { border-left: 1px solid var(--rule) }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
+.tools label { font: 12px var(--f-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 6px }
+.viewer { position: relative; height: clamp(400px, 66vh, 880px); background: #182436; border-radius: 6px; overflow: hidden; touch-action: none; cursor: grab; user-select: none }
+.viewer.dragging { cursor: grabbing }
+.stage { position: absolute; left: 0; top: 0; transform-origin: 0 0 }
+.stage img, .stage canvas { display: block; position: absolute; left: 0; top: 0; max-width: none }
+#lab, #pol { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+#tiles img { position: absolute; display: block; max-width: none }
+.mapcard { position: absolute; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: 44px; z-index: 6; width: min(330px, calc(100% - 24px)); max-height: calc(100% - 70px); overflow: auto;
+  background: var(--sheet); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.25); display: grid; gap: 6px; cursor: auto }
+.mapcard h3 { font: 400 22px/1.15 var(--f-fell); margin: 0; padding-right: 22px } .mapcard p { margin: 0; font: 14px/1.45 var(--f-ui); color: var(--ink-2) }
+.mapcard .x { position: absolute; right: 8px; top: 6px; border: 0; background: none; font: 20px var(--f-ui); color: var(--muted); cursor: pointer }
+.mapcard .cbtn { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px } .mapcard .badge { width: fit-content }
+.panel .pre { margin: 0; color: var(--muted); font: 14px var(--f-ui) }
+.mapcard[hidden] { display: none }
+.ctrl { position: absolute; right: calc(10px + env(safe-area-inset-right, 0px)); top: 10px; display: grid; gap: 6px; z-index: 4 }
+.ctrl button { width: 34px; height: 34px; border-radius: 6px; border: 1px solid rgba(255,255,255,.28); background: rgba(16,24,36,.78); color: #fff; font: 600 17px var(--f-ui); cursor: pointer }
+.tip { position: absolute; pointer-events: none; background: rgba(13, 20, 30, .94); color: #eef1f5; border: 1px solid #5b6b82; border-radius: 6px; padding: 8px 10px; font: 13px/1.45 var(--f-ui); max-width: 290px; z-index: 5 }
+.tip .n { font: 18px/1.2 var(--f-fell) } .tip .k { font: 11px var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: #d6ac52 }
+.busy { position: absolute; left: 12px; top: 12px; font: 12px var(--f-num); color: #fff; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 4px }
+.track { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 12px }
+.track .play { border: 1px solid var(--rule); background: var(--sheet); border-radius: 6px; padding: 7px 14px; font: 600 13px var(--f-ui); cursor: pointer }
+.year { font: 400 30px/1 var(--f-display); min-width: 6.2em; font-variant-numeric: tabular-nums }
+.year small { display: block; font: 11px var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 4px }
+.tl { position: relative; height: 64px }
+.tl canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+.tl input { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; margin: 0; accent-color: var(--seal) }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font: 13px var(--f-ui); color: var(--ink-2) }
+.legend i, .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; border: 1px solid rgba(0,0,0,.25) }
+.note { color: var(--muted); font-size: 14px; margin-top: 8px; max-width: 90ch }
+
+.panel { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; display: grid; gap: 14px; max-height: calc(66vh + 160px); overflow: auto }
+@media (max-width: 1100px) { .panel { max-height: none } }
+.panel h2 { font: 400 26px/1.1 var(--f-display) }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.stats div { background: var(--chip); border-radius: 6px; padding: 8px }
+.stats b { display: block; font: 500 18px var(--f-num); font-variant-numeric: tabular-nums }
+.stats span { font: 11px/1.2 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
+.bar { display: flex; height: 14px; border-radius: 3px; overflow: hidden; gap: 2px; background: var(--paper) }
+.bar span { display: block; height: 100% }
+.list { display: grid; gap: 0 }
+.row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; text-align: left; background: none; border: 0; border-top: 1px solid var(--rule); padding: 7px 2px; cursor: pointer; color: var(--ink) }
+.row:hover, .row[aria-current="true"] { background: var(--chip) }
+.row .nm { font: 17px/1.25 var(--f-fell); overflow-wrap: anywhere } .row .ar { font: 12px var(--f-num); color: var(--muted) }
+.search { width: 100%; font: 14px var(--f-ui); padding: 7px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); color: var(--ink) }
+.card { display: grid; gap: 10px }
+.card .badge { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--f-ui); letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; background: var(--chip); width: fit-content }
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font: 14px var(--f-ui) } .kv dt { color: var(--muted) } .kv dd { margin: 0 }
+.geo { display: grid; gap: 6px; font: 13px var(--f-ui) } .geo div { display: grid; grid-template-columns: 92px minmax(0, 1fr) 46px; gap: 8px; align-items: center }
+.geo .g { height: 8px; background: var(--chip); border-radius: 4px; position: relative } .geo .g i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--ink-2) }
+.geo .g b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--seal) }
+.linkish { background: none; border: 0; padding: 0; color: var(--seal); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px }
+.back { justify-self: start; border: 1px solid var(--rule); background: var(--paper); border-radius: 6px; padding: 4px 10px; font: 13px var(--f-ui); cursor: pointer }
+
+/* essays */
+section.essay { padding-block: 54px 10px; display: grid; gap: 20px }
+.essay > header { display: grid; gap: 8px; max-width: 75ch }
+.essay h2 { font: 400 clamp(30px, 3.6vw, 44px)/1.05 var(--f-display) }
+.essay p { margin: 0 } .lede { color: var(--ink-2); font-size: 18px }
+.types { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px }
+.type { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; display: grid; gap: 8px; align-content: start }
+.type h3 { font: 400 24px/1.1 var(--f-fell); display: flex; align-items: center; gap: 8px } .type .sw { width: 16px; height: 16px }
+.type .theory { font: 12px var(--f-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--gold) }
+.type p { color: var(--ink-2); font-size: 15px } .type .count { font: 13px var(--f-ui); color: var(--muted) }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 14px; max-width: 1100px }
+.chart { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 14px; display: grid; gap: 6px; min-width: 0 }
+.chart h3 { font: 600 15px var(--f-ui) } .chart p { font-size: 13px; color: var(--muted); font-family: var(--f-ui) }
+.chart svg { width: 100%; height: auto; overflow: visible }
+.findings { display: grid; gap: 10px; max-width: 80ch; padding-left: 0; list-style: none; margin: 0 }
+.findings li { border-left: 3px solid var(--gold); padding-left: 12px }
+.chron { display: grid; gap: 0; border-left: 2px solid var(--rule); margin-left: 6px; max-width: 900px }
+.ev { display: grid; grid-template-columns: 6.2em minmax(0, 1fr); gap: 14px; padding: 10px 0 10px 18px; position: relative; text-align: left; background: none; border: 0; cursor: pointer; color: var(--ink) }
+.ev::before { content: ""; position: absolute; left: -7px; top: 17px; width: 12px; height: 12px; border-radius: 50%; background: var(--sheet); border: 2px solid var(--gold) }
+.ev.kind-colony::before { border-color: var(--t-maritime); background: var(--t-maritime) } .ev.kind-pristine::before { background: var(--gold) }
+.ev.kind-peak::before { border-color: var(--seal) } .ev.kind-nomads::before { border-color: var(--t-steppe); background: var(--t-steppe) }
+.ev:hover { background: var(--chip) } .ev .y { font: 20px var(--f-display); font-variant-numeric: tabular-nums } .ev .d { color: var(--ink-2) }
+.voy { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; align-items: center }
+@media (max-width: 900px) { .voy { grid-template-columns: minmax(0, 1fr) } }
+.film video { width: 100%; height: auto; border-radius: 8px; background: #0d131b; display: block }
+.cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 18px }
+.cols div { display: grid; gap: 6px; align-content: start } .cols h3 { font: 600 15px var(--f-ui) } .cols p, .cols li { font-size: 15px; color: var(--ink-2) }
+.cols ul { margin: 0; padding-left: 18px }
+footer { margin-top: 60px; border-top: 1px solid var(--rule); padding-block: 22px 40px; color: var(--muted); font: 13px var(--f-ui) }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important } }
+</style>
+
+<header class="mast">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow" data-i18n="eyebrow">Seed 104 · a simulated history</div>
+      <h1 data-i18n="title">The Classical Age</h1>
+      <p class="dek" data-i18n="dek">Eight pristine states rose from the farmland of two equatorial continents. Over four thousand years they multiplied into empires, hordes, sea-kingdoms and forest confederacies, until ships out of the islands first reached the cold shores of Kaldfell.</p>
+    </div>
+    <div class="lang" role="group" aria-label="Language"><button id="lang-en" aria-pressed="true">English</button><button id="lang-zh" aria-pressed="false">中文</button></div>
+    <div class="figures" id="figures"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="atlas">
+    <div style="min-width:0">
+      <div class="tools">
+        <span><label data-i18n="t_base">Base</label><span class="seg" role="group"><button id="b-parch" aria-pressed="true" data-i18n="parchment">Parchment</button><button id="b-terr" aria-pressed="false" data-i18n="terrain">Terrain</button></span></span>
+        <span><label data-i18n="t_colour">Colour</label><span class="seg" role="group"><button id="c-type" aria-pressed="true" data-i18n="by_type">By civilization</button><button id="c-realm" aria-pressed="false" data-i18n="by_realm">By realm</button><button id="c-none" aria-pressed="false" data-i18n="borders_only">Borders only</button></span></span>
+      </div>
+      <div class="viewer" id="viewer" aria-label="Map of the realms">
+        <div class="stage" id="stage"><img id="base" alt="" draggable="false"><div id="tiles"></div></div>
+        <canvas id="pol" aria-hidden="true"></canvas><canvas id="lab" aria-hidden="true"></canvas>
+        <div class="mapcard" id="card" hidden></div>
+        <div class="tip" id="tip" hidden></div>
+        <div class="busy" id="busy">Loading the atlas…</div>
+        <div class="ctrl"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Whole world" style="font-size:13px">⤢</button></div>
+      </div>
+      <div class="track">
+        <button class="play" id="play" data-i18n="play">▶ Play</button>
+        <div class="year" id="year">Year —<small id="era"></small></div>
+        <div class="tl"><canvas id="tlc"></canvas><input type="range" id="slider" min="0" max="1" step="1" value="0" aria-label="Year"></div>
+      </div>
+      <div class="legend" id="legend"></div>
+      <p class="note" id="mapnote" data-i18n="mapnote">Drag to pan, scroll or pinch to zoom: the world's names change with scale. Click any land to see who ruled it that year. The track shows how many named realms stood at once; gold marks are the events of the chronicle.</p>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+
+  <section class="essay" id="types">
+    <header><span class="eyebrow" data-i18n="s1_eye">Six kinds of civilization</span><h2 data-i18n="s1_h">What the land made of its peoples</h2>
+      <p class="lede" data-i18n="s1_p">Every realm is typed by the geography of its heartland, the land within 350 km of its capital, compared with the world's farmland as a whole. A realm becomes a sea-kingdom only if its core is far more coastal than usual, a hydraulic realm only if far more of its people live on irrigated land, and so on. Most realms, as on Earth, are simply farming kingdoms.</p></header>
+    <div class="types" id="typecards"></div>
+  </section>
+
+  <section class="essay" id="geo">
+    <header><span class="eyebrow" data-i18n="s2_eye">Experiments</span><h2 data-i18n="s2_h">Does geography decide?</h2>
+      <p class="lede" data-i18n="s2_p">Each rule of the model stands for a classic theory. To see what each one does, the same world was re-run sixteen times with that rule switched off, and sixteen more times with the geography shuffled among the farmland. Dots are single runs; the bar marks the median.</p></header>
+    <div class="charts" id="charts"></div>
+    <ul class="findings" id="findings"></ul>
+  </section>
+
+  <section class="essay" id="chronicle">
+    <header><span class="eyebrow" data-i18n="s3_eye">Chronicle</span><h2 data-i18n="s3_h">From the first states to the first ships at Kaldfell</h2>
+      <p class="lede" data-i18n="s3_p">Click an entry to see the world in that year.</p></header>
+    <div class="chron" id="chron"></div>
+  </section>
+
+  <section class="essay" id="voyage">
+    <header><span class="eyebrow" data-i18n="s4_eye">The voyage</span><h2 data-i18n="s4_h">Why Kaldfell took so long</h2></header>
+    <div class="voy"><div class="cols" style="grid-template-columns:1fr" id="voytext"></div><div class="chart" id="kfchart"></div></div>
+  </section>
+
+  <section class="essay film" id="film">
+    <header><span class="eyebrow" data-i18n="s5_eye">The animated map</span><h2 data-i18n="s5_h">Four thousand years in a minute</h2>
+      <p class="lede" data-i18n="s5_p">Every fifty years of the baseline history, coloured by civilization type.</p></header>
+    <video src="media/realms_history.mp4" poster="media/poster.jpg" controls preload="metadata" playsinline></video>
+  </section>
+
+  <section class="essay" id="method">
+    <header><span class="eyebrow" data-i18n="s6_eye">How it was made</span><h2 data-i18n="s6_h">The model and its limits</h2></header>
+    <div class="cols" id="methodcols"></div>
+  </section>
+  <footer id="credits"></footer>
+</main>
+<script src="atlas.js" charset="utf-8"></script>
+</html>

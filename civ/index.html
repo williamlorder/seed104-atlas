@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<title>Seed 104 文明诞生</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a chronicle. The map is the codex page (three plates: named parchment, terrain with fields and roads,
+   and a time plate with a year slider); a gazetteer sits beside it; below, the annals and the figures. */
+:root {
+  --bg: #f3efe6; --panel: #fffdf8; --fg: #2b2118; --muted: #6e6253; --line: #ddd3c2; --chip: #ebe3d4;
+  --accent: #8a2c1d; --accent-ink: #fffaf2; --gold: #a67c1e; --ink-blue: #2c4660; --sea: #1d2a36;
+  --f-display: "IM Fell English", "Iowan Old Style", Georgia, serif;
+  --f-sc: "IM Fell English SC", "IM Fell English", Georgia, serif;
+  --f-body: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15120e; --panel: #1f1a14; --fg: #ece3d3; --muted: #a8998a; --line: #3a3127; --chip: #2a231b;
+  --accent: #d0664f; --accent-ink: #1a0f0a; --gold: #d9b25a; --ink-blue: #8fb3d6; --sea: #0d151d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #15120e; --panel: #1f1a14; --fg: #ece3d3; --muted: #a8998a; --line: #3a3127; --chip: #2a231b;
+  --accent: #d0664f; --accent-ink: #1a0f0a; --gold: #d9b25a; --ink-blue: #8fb3d6; --sea: #0d151d; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 56px }
+.wrap { max-width: 1500px; margin: 0 auto }
+h1, h2, h3 { margin: 0; text-wrap: balance }
+h1 { font-family: var(--f-display); font-weight: 400; font-size: clamp(34px, 5vw, 58px); letter-spacing: .01em; line-height: 1.05 }
+h2 { font-family: var(--f-display); font-weight: 400; font-size: 30px }
+h3 { font-size: 15px; font-weight: 600 }
+.sc { font-family: var(--f-sc); letter-spacing: .14em; font-size: 14px; color: var(--accent) }
+.muted { color: var(--muted) }
+header.top { display: grid; gap: 10px; padding-block: 30px 18px }
+.lede { max-width: 70ch; color: var(--muted) }
+.facts { display: flex; flex-wrap: wrap; gap: 8px }
+.fact { background: var(--chip); border-radius: 6px; padding: 5px 11px; font-size: 13px }
+.fact b { font-family: var(--f-mono); font-weight: 500; font-variant-numeric: tabular-nums }
+
+.codex { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start }
+@media (max-width: 1020px) { .codex { grid-template-columns: minmax(0, 1fr) } }
+.plates { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px }
+.plates button { font: 500 14px var(--f-body); border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 6px; padding: 7px 14px; cursor: pointer }
+.plates button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
+button:focus-visible, input:focus-visible, .entry:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+.viewer { position: relative; height: clamp(380px, 68vh, 860px); background: var(--sea); border-radius: 8px; overflow: hidden; touch-action: none; cursor: grab; user-select: none; border: 1px solid var(--line) }
+.viewer.dragging { cursor: grabbing }
+.stage { position: absolute; left: 0; top: 0; transform-origin: 0 0 }
+.stage img { display: block; max-width: none; position: absolute; left: 0; top: 0 }
+.stage img.era { image-rendering: auto }
+.stage img[hidden] { display: none }
+.lab { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none }
+.ov svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.hot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; pointer-events: auto; cursor: pointer }
+.hot:hover, .hot.sel { box-shadow: 0 0 0 2px var(--gold), 0 0 12px var(--gold) }
+.tip { position: absolute; pointer-events: none; background: rgba(28, 20, 12, .92); color: #f6ecd9; border: 1px solid #a67c1e; border-radius: 6px; padding: 8px 10px; font-size: 13px; max-width: 280px; z-index: 5 }
+.tip .n { font: 20px var(--f-display) }
+.tip .k { font: 11px var(--f-mono); letter-spacing: .08em; color: #d9b25a }
+.ctrl { position: absolute; right: calc(10px + env(safe-area-inset-right, 0px)); top: 10px; display: grid; gap: 6px; z-index: 4 }
+.ctrl button { width: 36px; height: 36px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, .3); background: rgba(24, 18, 12, .75); color: #fff; font: 600 18px var(--f-body); cursor: pointer }
+.loading { position: absolute; left: 12px; top: 12px; font: 12px var(--f-mono); color: #fff; background: rgba(0, 0, 0, .55); padding: 4px 8px; border-radius: 6px }
+.timebar { display: grid; grid-template-columns: auto auto 1fr; gap: 12px; align-items: center; margin-top: 10px }
+.timebar button { font: 600 13px var(--f-body); border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 6px; padding: 6px 12px; cursor: pointer }
+.year { font: 28px var(--f-display); min-width: 6.5em; font-variant-numeric: tabular-nums }
+.timebar input[type=range] { width: 100%; accent-color: var(--accent) }
+.timestats { font: 13px var(--f-mono); color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums }
+.plate-note { margin-top: 10px; color: var(--muted); font-size: 14px; max-width: 85ch }
+
+aside.gaz { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 10px; max-height: calc(68vh + 130px); overflow: auto }
+@media (max-width: 1020px) { aside.gaz { max-height: none } }
+aside.gaz input { width: 100%; font: 14px var(--f-body); padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg) }
+.grp h3 { font: 12px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 6px 0 2px }
+.entry { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 6px 2px; color: var(--fg); font: inherit; cursor: pointer }
+.entry:hover { background: var(--chip) }
+.entry .nm { font: 18px var(--f-display) }
+.entry .kd { font-size: 12px; color: var(--muted); align-self: center }
+.entry .in { grid-column: 1 / -1; font-size: 12px; color: var(--muted) }
+
+section.block { margin-top: 48px; display: grid; gap: 16px }
+.annals { display: grid; gap: 0; border-left: 2px solid var(--line); margin-left: 8px }
+.ann { display: grid; grid-template-columns: 7em 1fr; gap: 14px; padding: 9px 0 9px 18px; position: relative; cursor: pointer; background: none; border: 0; text-align: left; color: var(--fg); font: inherit }
+.ann::before { content: ""; position: absolute; left: -7px; top: 15px; width: 12px; height: 12px; border-radius: 50%; background: var(--panel); border: 2px solid var(--gold) }
+.ann.hearth::before { background: var(--gold) }
+.ann.nav::before { border-color: var(--ink-blue); background: var(--ink-blue) }
+.ann:hover { background: var(--chip) }
+.ann .y { font: 22px var(--f-display); font-variant-numeric: tabular-nums }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px }
+figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: grid; gap: 8px; min-width: 0 }
+figure img { width: 100%; height: auto; border-radius: 4px; background: #fff }
+figcaption { font-size: 13px; color: var(--muted) }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px }
+.note { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 6px; min-width: 0 }
+.note p, .note li { color: var(--muted); font-size: 14px }
+.note ul { margin: 0; padding-left: 18px }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <span class="sc">The Chronicle of Seed 104</span>
+    <h1>文明诞生</h1>
+    <p class="lede">在一颗模拟出来的星球上，农业从四个起源地出现，用八千年铺满两块赤道大陆，催生了城市和商路。下面是第 8000 年的世界：羊皮卷上标着西方奇幻风格的地名，地形图上能看到农田、城镇和道路，时间图可以拖动年份，看文明怎样一步步展开。</p>
+    <div class="facts" id="facts"></div>
+  </header>
+
+  <div class="codex">
+    <div style="min-width:0">
+      <div class="plates" role="toolbar" aria-label="地图">
+        <button id="p-parchment" aria-pressed="true">羊皮卷 · 地名</button>
+        <button id="p-terrain" aria-pressed="false">地形 · 农田与道路</button>
+        <button id="p-time" aria-pressed="false">文明进程 · 时间轴</button>
+      </div>
+      <div class="viewer" id="viewer" aria-label="可缩放地图">
+        <div class="stage" id="stage"><img id="mapimg" alt="地图" draggable="false"><img id="eraimg" class="era" alt="" draggable="false" hidden></div>
+        <canvas id="lab" class="lab" aria-hidden="true"></canvas>
+        <div class="tip" id="tip" hidden></div>
+        <div class="loading" id="loading" hidden>展开地图…</div>
+        <div class="ctrl"><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zfit" aria-label="复位" style="font-size:14px">⤢</button></div>
+      </div>
+      <div id="timeui" hidden>
+        <div class="timebar">
+          <button id="play">▶ 播放</button>
+          <span class="year" id="yearlab">第 8000 年</span>
+          <input type="range" id="slider" min="0" max="31" step="1" value="31" aria-label="年份">
+        </div>
+        <div class="timestats" id="timestats"></div>
+      </div>
+      <p class="plate-note" id="pnote"></p>
+    </div>
+    <aside class="gaz" aria-label="地名志">
+      <h2 style="font-size:26px">地名志</h2>
+      <input id="q" type="search" placeholder="搜索地名，例如 Wyld、River、山脉" aria-label="搜索地名">
+      <div id="gazlist"></div>
+    </aside>
+  </div>
+
+  <section class="block">
+    <div><span class="sc">Annals</span><h2>编年</h2><p class="muted">点一条记录，地图会切到"文明进程"，跳到那一年并飞到事件发生的地方。</p></div>
+    <div class="annals" id="annals"></div>
+  </section>
+
+  <section class="block">
+    <div><span class="sc">Figures</span><h2>文明怎样铺开</h2></div>
+    <div class="figs">
+      <figure class="wide" style="grid-column:1/-1"><a href="img/isochrone.jpg" target="_blank" rel="noopener"><img src="img/isochrone.jpg" alt="农业扩散等时线" loading="lazy"></a>
+        <figcaption>农业扩散等时线：颜色越深，农业越早到达（农业第一次达到当地潜力的一半）。等时线间隔 1000 年。</figcaption></figure>
+      <figure><a href="img/curves.jpg" target="_blank" rel="noopener"><img src="img/curves.jpg" alt="各大陆人口与农业化" loading="lazy"></a>
+        <figcaption>各大陆的人口和农业化程度。西部赤道大陆先起步，中部赤道大陆在第 5800 年前后反超。</figcaption></figure>
+      <figure><img src="img/history.gif" alt="文明演进动画" loading="lazy">
+        <figcaption>每 250 年一帧的演进动画：蓝线是农业前沿，星是起源地，黑点是大城市。</figcaption></figure>
+      <figure><a href="img/gantt.jpg" target="_blank" rel="noopener"><img src="img/gantt.jpg" alt="各大陆农业时间轴" loading="lazy"></a>
+        <figcaption>各大陆农业化程度从 5% 到 90% 的时间。另外四块大陆到第 8000 年仍然没有农业。</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="block">
+    <div><span class="sc">On the making of this world</span><h2>说明</h2></div>
+    <div class="notes">
+      <div class="note"><h3>地名</h3><p>所有地名都由程序按三套原创构词规则生成：西部赤道大陆用柔和的精灵语式音节，中部赤道大陆用古英语式复合词（-ford、-mere、-combe），寒冷荒野用北欧式（-heim、-fell、-mark）。生成时比对了托尔金地名的黑名单，没有借用任何现成名字。</p></div>
+      <div class="note"><h3>这条历史从哪来</h3><p>这是一次模拟（随机种子 1）。农业按 Fisher–KPP 前进波扩散，扩散速度用地球的新石器年代校准；人口按承载力做逻辑斯蒂增长，并且守恒地迁移；城市取人口密集区的局部最大值；商路是最小成本路径，海路和河谷便宜。</p></div>
+      <div class="note"><h3>缩放与细节</h3><p>地名和图标不是印在图上的，而是随缩放实时排布：远看只有大洲、大洋和首都；放大后依次出现大河、山脉、平原、城市、海湾和岛屿；再放大能看到支流、小湖、高峰和一百多座小镇。字号和图标保持易读的大小，彼此不重叠，放不下的会先让给更重要的地名。</p></div>
+      <div class="note"><h3>地图上的农田与城镇</h3><p>农田按人口密度、农业化程度和坡度分布，只在人口稠密的核心区连成片。灰褐色斑块是城镇的建成区。实线是陆路，虚线是海路。</p></div>
+      <div class="note"><h3>局限</h3><ul><li>城市腹地人口都在 30 万左右，规模差别不大</li><li>沙漠中的窄河谷在约 40 km 的网格上会被隔断</li><li>还没有国家、语言分化和战争</li></ul></div>
+      <div class="note"><h3>素材</h3><p>地图图标（城堡、村镇、港口、灯塔、遗迹、风车、麦穗、山峰、海蛇、巨妖、龙船）来自 <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>，作者 Delapouite、Lorc、Caro Asercion，CC BY 3.0 授权。字体 IM Fell English，SIL 开源字体许可。</p></div>
+    </div>
+  </section>
+</div>
+
+<script src="civ.js" charset="utf-8"></script>
+</html>

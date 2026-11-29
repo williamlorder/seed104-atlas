@@ -1,0 +1,70 @@
+{
+ "total_population_capacity": 471997651.8383835,
+ "agri_scale": 0.0783,
+ "hearths": [
+  {
+   "lat": 9.4,
+   "lon": 243.37,
+   "score": 4.1,
+   "capacity_150km": 2.4,
+   "irrigated_share": 0.82,
+   "growing_months": 2
+  },
+  {
+   "lat": 10.99,
+   "lon": 96.94,
+   "score": 4.1,
+   "capacity_150km": 3.3,
+   "irrigated_share": 0.54,
+   "growing_months": 10
+  },
+  {
+   "lat": 10.11,
+   "lon": 70.75,
+   "score": 3.9,
+   "capacity_150km": 3.5,
+   "irrigated_share": 0.48,
+   "growing_months": 4
+  },
+  {
+   "lat": 28.04,
+   "lon": 144.76,
+   "score": 3.7,
+   "capacity_150km": 4.5,
+   "irrigated_share": 0.36,
+   "growing_months": 0
+  },
+  {
+   "lat": 25.93,
+   "lon": 214.37,
+   "score": 3.7,
+   "capacity_150km": 3.4,
+   "irrigated_share": 0.47,
+   "growing_months": 0
+  },
+  {
+   "lat": -32.43,
+   "lon": 60.56,
+   "score": 3.4,
+   "capacity_150km": 3.6,
+   "irrigated_share": 0.44,
+   "growing_months": 8
+  },
+  {
+   "lat": 22.06,
+   "lon": 257.43,
+   "score": 3.2,
+   "capacity_150km": 3.9,
+   "irrigated_share": 0.34,
+   "growing_months": 9
+  },
+  {
+   "lat": 25.22,
+   "lon": 231.06,
+   "score": 3.0,
+   "capacity_150km": 3.2,
+   "irrigated_share": 0.41,
+   "growing_months": 7
+  }
+ ]
+}

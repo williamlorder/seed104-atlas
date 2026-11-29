@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seed 104 Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans+Condensed:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap">
+<style>
+/* Layout: one Prussian-ink masthead, then four doors into the world, then a short note on how it was made. */
+:root {
+  --paper: #eef1f3; --sheet: #fafbfc; --ink: #13233a; --ink-2: #3b4a60; --muted: #677385; --rule: #d2d8e0; --gold: #946a1a; --band: #13233a; --band-ink: #eef1f5;
+  --f-display: "IM Fell English SC", "IM Fell English", Georgia, serif; --f-body: "Source Serif 4", "Noto Serif SC", Georgia, serif; --f-ui: "IBM Plex Sans Condensed", "Noto Serif SC", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root { --paper: #0d131b; --sheet: #141c27; --ink: #e6eaf0; --ink-2: #c3cbd6; --muted: #8f9bad; --rule: #263244; --gold: #d7a94b; --band: #091019; color-scheme: dark } }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 var(--f-body) }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+header { background: var(--band); color: var(--band-ink) } header .wrap { padding-block: 40px 30px; display: grid; gap: 10px }
+.eyebrow { font: 500 12px var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: #d6ac52 }
+h1 { font: 400 clamp(40px, 6vw, 72px)/1 var(--f-display); margin: 0 } header p { margin: 0; color: #a9b5c6; max-width: 70ch }
+main { padding-block: 28px 40px; display: grid; gap: 34px }
+.doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 18px }
+a.door { display: grid; grid-template-rows: auto 1fr; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; color: inherit; text-decoration: none }
+a.door:hover { border-color: var(--gold) } a.door:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+a.door img { width: 100%; aspect-ratio: 960 / 504; object-fit: cover; display: block; background: #c9d5df }
+.door div { padding: 14px 16px 16px; display: grid; gap: 4px; align-content: start }
+.door h2 { margin: 0; font: 400 26px/1.1 "IM Fell English", Georgia, serif } .door .zh { font: 600 16px var(--f-body); color: var(--ink-2) }
+.door p { margin: 0; color: var(--ink-2); font-size: 15px }
+.note { max-width: 75ch; color: var(--ink-2); display: grid; gap: 8px } .note h3 { margin: 0; font: 500 14px var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; color: var(--muted); font: 13px var(--f-ui) }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <span class="eyebrow">Seed 104 · 一个模拟出来的世界</span>
+  <h1>Seed 104 Atlas</h1>
+  <p>一颗由程序生成、用物理模拟塑造的类地星球：板块构造的地形、气候模式算出的气候、河流侵蚀的山谷，以及在上面诞生的农业、城市和国家。A procedurally generated Earth-like planet, from tectonic plates and a climate model to the first farms, cities and kingdoms.</p>
+</div></header>
+<main class="wrap">
+  <section class="doors">
+    <a class="door" href="classical/"><img src="img/classical.jpg" alt="Political map of the Classical Age on parchment"><div><h2>The Classical Age</h2><span class="zh">古典时代</span><p>从第 0 年到第一次登陆卡尔德费尔：国家的出现、六种文明、地理决定论的对照实验与编年。From the first farms to the first landing on Kaldfell.</p></div></a>
+    <a class="door" href="vector/"><img src="img/vector.jpg" alt="Vector political map"><div><h2>Vector Atlas</h2><span class="zh">矢量地图集</span><p>同一段历史的矢量版：放大多少都清晰，轻量不卡顿。The same history drawn in vectors, crisp at any zoom.</p></div></a>
+    <a class="door" href="civ/"><img src="img/civ.jpg" alt="Parchment map with fantasy place names"><div><h2>Birth of Civilisation</h2><span class="zh">文明诞生</span><p>第 8000 年的世界：西方奇幻风格的羊皮卷地名图、带农田与道路的地形图、593 个地名。The world in year 8000, with 593 names.</p></div></a>
+    <a class="door" href="atlas/"><img src="img/atlas.jpg" alt="Relief map"><div><h2>Physical Atlas</h2><span class="zh">自然地图集</span><p>地形、气候、河流、冰期和各种地理之最。Terrain, climate, rivers, the ice age and the world's superlatives.</p></div></a>
+  </section>
+  <section class="note">
+    <h3>How it was made · 制作方法</h3>
+    <p>地形来自 WorldEngine 的板块构造模拟，放大到 8192×4096 并做了河流侵蚀；气候来自 ExoPlaSim 气候模式，加上地形降水与 Köppen 分区；农业与人口按地球数据校准；国家形成模型的每条规则对应一种经典理论，并用对照实验检验地理的作用。所有地名均为虚构。</p>
+  </section>
+</main>
+<footer><div class="wrap">Icons: game-icons.net (Delapouite, Lorc, Caro Asercion), CC BY 3.0 · Fonts: IM Fell English (OFL), Source Serif 4, IBM Plex, Noto Serif SC, ZCOOL XiaoWei</div></footer>
+</body>
+</html>
