@@ -118,14 +118,22 @@ const T = {en: {
   fig_largest: "Largest empire", fig_colonies: "Overseas landings", fig_kaldfell: "First ships at Kaldfell", ex: "Largest", realms_of_type: "named realms",
   click: "click to show", never: "never", median: "median", baseline: "Baseline",
   abl: {baseline: "Full model", circ: "− circumscription", hyd: "− irrigation", asab: "− cohesion (asabiya)", steppe: "− steppe & cavalry",
-        terrain: "− mountain refuges", reach: "− distance decay", sea: "− seafaring", shuffle: "geography shuffled"},
+        terrain: "− mountain refuges", reach: "− distance decay", sea: "− seafaring", shuffle: "geography shuffled", climate: "− climate shocks (states)", const: "no climate change at all"},
+  cl_temp: "Global temperature over the whole history", cl_temp_u: "anomaly in °C; orange bars are the great droughts", cl_first_state: "first state",
+  cl_timing: "Do events cluster in hard times?", cl_timing_u: "share falling in the worst 20% of decades ÷ 0.2 (1 = no link); gold: with climate, grey: placebo; 16 runs, 95% intervals",
+  ev_steppe_revolt: "Steppe revolts (dry steppe)", ev_nomads: "New nomad confederacies", ev_breakup: "Great break-ups (famine)", ev_secession: "Secessions (famine)", ev_city_razed: "Cities razed (famine)",
   ch_maxA: "Largest realm, years 8000–8800", ch_maxA_u: "million km² (median over time)", ch_life: "How long great powers last",
   ch_life_u: "years above 30% of their peak (mean)", ch_rug: "Highland farmland outside any state", ch_rug_u: "% of rugged farmland, year 7000",
   ch_kf: "First landing on Kaldfell", ch_kf_u: "year of the plough", ch_kf_never: "never (in 16 of 16 runs)",
   kf_title: "Year of the first landing on Kaldfell in 16 runs", kf_this: "this history",
   era_zero: "Before farming", pre_tip: "No states yet: farming villages and foragers.", pre_panel: "No states yet. The gold tint shows land already farmed; it spreads from the four hearths.",
   farmed: "farmed", click: "Click for its introduction", now: "this year", more: "Full profile", lies_in: "it lies in", no_states_yet: "no state yet",
-  close: "Close", results: "Matching realms and places", hearth_k: "Farming hearth", hearth_since: "Farming since year"
+  close: "Close", results: "Matching realms, cities and places", hearth_k: "Farming hearth", hearth_since: "Farming since year",
+  drought: "Great drought", drought_h: "A great drought", climate: "Climate", city: "City", ruins: "Ruins", unnamed_town: "A town",
+  pop_now: "People now:", million: "million", thousand: "thousand", not_yet: "not yet founded", still_stands: "still standing at the end",
+  capital_turns: "capital", sacked: "sacked", tribe: "Tribe", farming_from: "farming from", never_farmed: "never farmed", free_now: "outside any state this year:",
+  first_conquered: "first conquered", never_conquered: "never conquered", founded_realms: "Founded", top_cities: "Largest cities this year",
+  tribal_tip: "Tribal land outside any state. Click for the tribe."
 }};
 const t = k => (T[LANG] && T[LANG][k] !== undefined ? T[LANG][k] : T.en[k]);
 const fy = y => LANG === "zh" ? String(Math.round(y)) : fmt(y);                 // years: no thousands separator in Chinese
@@ -157,6 +165,139 @@ function buildColours() {
 }
 function hsl(h, s_, l) { const a = s_ * Math.min(l, 1 - l), f = n => { const k_ = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k_ - 3, 9 - k_, 1))); }; return [f(0), f(8), f(4)]; }
 
+
+// ======================================================================= history v2: tribes, towns, climate
+let TOWNS = [], TW0 = 0, TWDT = 50, TRIBES = [], TRIBEBY = {}, TRIBE = null, TRIBEC = null, CLIM = null;
+const TRIBE_FREE = new Map();
+function townPop(tw, y) {                                     // thousands of people at year y (0 if not yet founded or gone)
+  if (y < tw.born || (tw.died !== null && y >= tw.died)) return 0;
+  const f = (y - TW0) / TWDT - tw.f0; if (f < 0) return tw.pop[0] * cl((y - tw.born) / 50, 0.2, 1);
+  const i = Math.min(Math.floor(f), tw.pop.length - 1), w = f - i; return tw.pop[i] * (1 - w) + tw.pop[Math.min(i + 1, tw.pop.length - 1)] * w;
+}
+function tribeFree(fk) {                                      // share of each tribe's land outside any state, this frame
+  if (TRIBE_FREE.has(fk)) return TRIBE_FREE.get(fk);
+  const nT = TRIBEC.length / 3, tot = new Float32Array(nT), fr = new Float32Array(nT), o = fk >= 0 ? OWN[fk] : null;
+  for (let c = 0; c < TRIBE.length; c++) { const tb = TRIBE[c]; if (tb < 0) continue; tot[tb]++; if (!o || !o[c]) fr[tb]++; }
+  for (let i = 0; i < nT; i++) fr[i] = tot[i] ? fr[i] / tot[i] : 0;
+  TRIBE_FREE.set(fk, fr); return fr;
+}
+function tribeKind(tb, y) { return tb.steppe ? "herders" : (tb.farming_from !== null && y >= tb.farming_from) ? "farmers" : "foragers"; }
+function tribeLabel(tb, y) {
+  const kd = tribeKind(tb, y);
+  return LANG === "zh" ? nm(tb.name) + (kd === "herders" ? "游牧部" : kd === "farmers" ? "部" : "游群") : nm(tb.name) + (kd === "herders" ? " riders" : kd === "farmers" ? " tribes" : " folk");
+}
+function buildTribeColours() {
+  const n = TRIBES.reduce((m, x) => Math.max(m, x.id + 1), 0); TRIBEC = new Uint8Array(n * 3);
+  for (let i = 0; i < n; i++) { const h = (i * 137.508) % 360, [r, g, b] = hsl(h, 0.32, 0.55); TRIBEC.set([r, g, b], i * 3); }
+}
+const droughtsAt = y => CLIM ? CLIM.events.filter(e => e.kind === "megadrought" && e.start <= y && y <= e.end && e.cont !== "the sea") : [];
+
+// drawn by draw(): droughts (under everything), tribes, towns
+function drawDroughts(st) {
+  for (const e of droughtsAt(YEAR)) {
+    const [x, y] = toScr(e.lon, e.lat), rr = e.radius_km / (40000 / W) * s, a = cl(Math.min(YEAR - e.start, e.end - YEAR) / 20, 0.25, 1);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, `rgba(205,110,30,${0.30 * a})`); g.addColorStop(1, "rgba(205,110,30,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, 2 * Math.PI); ctx.fill();
+    const L = layout(t("drought"), `italic ${(12 * ZOOM_G()).toFixed(1)}px ${FR}`, 0.04), b = [x - L.tot / 2, y - 9, x + L.tot / 2, y + 9];
+    if (free(b)) { drawText(L, `italic ${(12 * ZOOM_G()).toFixed(1)}px ${FR}`, x, y, 0, "#9a4a10", st.halo, 3); occupy(b); hits.push({b, drought: e}); }
+  }
+}
+function drawTribes(st) {
+  if (!TRIBE || s < 0.15) return;
+  const fr = tribeFree(k), font = `italic ${(10.5 * ZOOM_G()).toFixed(1)}px ${FR}`, W_ = vw(), H_ = vh();
+  for (const tb of TRIBES) {
+    if (fr[tb.id] < 0.5 || tb.cells < 25) continue;
+    const [x, y] = toScr(tb.lon, tb.lat); if (x < 0 || y < 0 || x > W_ || y > H_) continue;
+    if (k >= 0) { const c = (Math.floor(iy(tb.lat) / 16)) * S.grid[1] + Math.floor(ix(tb.lon) / 16); if (OWN[k][c]) continue; }
+    const L = layout(tribeLabel(tb, YEAR), font, 0.02), b = [x - L.tot / 2, y - 7, x + L.tot / 2, y + 7];
+    if (!free(b, 2)) continue;
+    drawText(L, font, x, y, 0, plate === "parch" ? "#6b4b2a" : "#efe2c4", st.halo, 2.5, 0.92); occupy(b); hits.push({b, tribe: tb});
+  }
+}
+function drawTowns(st) {
+  if (!TOWNS.length) return;
+  const W_ = vw(), H_ = vh(), gI = ICON_G(), list = [];
+  for (const tw of TOWNS) { const p = townPop(tw, YEAR); if (p > 0) list.push([tw, p]); }
+  list.sort((a, b) => b[1] - a[1]);
+  const dotMin = s >= 0.5 ? 15 : s >= 0.3 ? 40 : s >= 0.16 ? 100 : 300, labMin = s >= 0.5 ? 30 : s >= 0.3 ? 60 : s >= 0.2 ? 120 : 300;
+  for (const [tw, p] of list) {
+    if (p < dotMin) continue;
+    const [x, y] = toScr(tw.lon, tw.lat); if (x < -20 || y < -20 || x > W_ + 20 || y > H_ + 20) continue;
+    const rr = cl((1.2 + 1.1 * Math.sqrt(p / 25)) * gI, 1.8, 10), bb = [x - rr, y - rr, x + rr, y + rr];
+    if (!free(bb, 0)) continue;
+    ctx.beginPath(); ctx.arc(x, y, rr + 1.6, 0, 2 * Math.PI); ctx.fillStyle = st.halo; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, rr, 0, 2 * Math.PI); ctx.fillStyle = plate === "parch" ? "#7a2e1c" : "#ffe9b8"; ctx.fill();
+    occupy(bb); hits.push({b: bb, town: tw});
+    if (!tw.name || p < labMin) continue;
+    const font = `${(p >= 300 ? 12.5 : 11) * ZOOM_G()}px ${FR}`, L = layout(nm(tw.name), font, 0), h = fontPx(font) * 1.15;
+    for (const [dx, dy] of [[rr + 3 + L.tot / 2, 0], [-(rr + 3 + L.tot / 2), 0], [0, -rr - h / 2 - 1], [0, rr + h / 2 + 1]]) {
+      const b = [x + dx - L.tot / 2, y + dy - h / 2, x + dx + L.tot / 2, y + dy + h / 2];
+      if (b[0] < 2 || b[1] < 2 || b[2] > W_ - 2 || b[3] > H_ - 2 || !free(b, 1)) continue;
+      drawText(L, font, x + dx, y + dy, 0, st.realm, st.halo, 3); occupy(b); hits.push({b, town: tw}); break;
+    }
+  }
+  if (s < 0.22) return;                                       // ruins of named towns, closer in
+  for (const tw of TOWNS) {
+    if (!tw.name || tw.died === null || tw.died > YEAR) continue;
+    const [x, y] = toScr(tw.lon, tw.lat); if (x < 0 || y < 0 || x > W_ || y > H_) continue;
+    const sz = 11 * gI, bb = [x - sz / 2, y - sz / 2, x + sz / 2, y + sz / 2]; if (!free(bb, 1)) continue;
+    icon("ruins", x, y, sz, plate === "parch" ? "#8a6a4a" : "#d9c8a8", st.iconHalo); occupy(bb); hits.push({b: bb, town: tw, ruin: true});
+  }
+}
+
+// cards and tips
+function townLine(tw) {
+  const p = townPop(tw, YEAR);
+  return p > 0 ? `${t("pop_now")} ${popStr(p * 1000)}`
+    : tw.died !== null && YEAR >= tw.died ? t("ruins") : t("not_yet");
+}
+function townFate(tw) {
+  if (tw.died === null) return t("still_stands");
+  if (tw.cause === "razed") return LANG === "zh" ? `${fy(tw.died)} 年${tw.razed_by ? `被<b>${esc(nm(tw.razed_by))}</b>` : ""}攻破并夷为平地` : `razed${tw.razed_by ? ` by the <b>${esc(nm(tw.razed_by))}</b>` : ""} in ${fy(tw.died)}`;
+  return LANG === "zh" ? `${fy(tw.died)} 年${tw.cause === "famine" ? "因饥荒" : ""}被废弃` : `abandoned in ${fy(tw.died)}${tw.cause === "famine" ? " after famine" : ""}`;
+}
+function popStr(n) {
+  if (LANG === "zh") return n >= 1e4 ? `${fmt(n / 1e4, n >= 1e5 ? 0 : 1)} 万` : `${fmt(n)} 人`;
+  return n >= 1e6 ? `${fmt(n / 1e6, 2)} ${t("million")}` : `${fmt(n / 1000)} ${t("thousand")}`;
+}
+function cardV2() {
+  if (card.kind === "town") {
+    const tw = card.tw;
+    return `<span class="badge">${t(townPop(tw, YEAR) > 0 ? "city" : "ruins")}</span><h3>${esc(nm(tw.name) || t("unnamed_town"))}</h3>
+      <p>${t("founded")} ${fy(tw.born)} · ${t("peak")} ${popStr(tw.peak)} (${fy(tw.peak_t)})</p>
+      <p>${townLine(tw)}${tw.capital_turns ? ` · ${LANG === "zh" ? `做过 ${tw.capital_turns} 次首都` : `capital ${tw.capital_turns}×`}` : ""}${tw.sacks ? ` · ${LANG === "zh" ? `被攻破 ${tw.sacks} 次` : `sacked ${tw.sacks}×`}` : ""}</p>
+      <p>${townFate(tw)}</p><div class="cbtn"><button class="back" data-a="tpeak">${t("jump_peak")}</button></div>`;
+  }
+  if (card.kind === "tribe") {
+    const tb = card.tb, fr = tribeFree(k)[tb.id], fn = tb.founded_names || [];
+    return `<span class="badge">${t("tribe")}</span><h3>${esc(tribeLabel(tb, YEAR))}</h3>
+      <p>${LANG === "zh" ? `${fmt(tb.km2 / 1e4)} 万平方公里` : `${fmt(tb.km2 / 1e3)} thousand km²`} · ${tb.farming_from !== null ? `${t("farming_from")} ${fy(tb.farming_from)}` : t("never_farmed")}</p>
+      <p>${t("free_now")} ${fmt(100 * fr)}%${tb.first_state !== null ? ` · ${t("first_conquered")} ${fy(tb.first_state)}` : ` · ${t("never_conquered")}`}</p>
+      ${fn.length ? `<p>${t("founded_realms")}: ${fn.map(x => `<b>${esc(nm(x))}</b>`).join(", ")}</p>` : ""}`;
+  }
+  if (card.kind === "drought") {
+    const e = card.e;
+    return `<span class="badge">${t("climate")}</span><h3>${t("drought_h")}</h3>
+      <p>${fy(e.start)}–${fy(e.end)} · ${LANG === "zh" ? `${esc(nm(e.cont))}，${esc(nm(e.near))}一带` : `${esc(nm(e.cont))}, around ${esc(nm(e.near))}`}</p>
+      <p>${LANG === "zh" ? `降水最多减少 ${fmt(100 * e.depth)}%，影响半径约 ${fmt(e.radius_km)} 公里` : `rainfall down by up to ${fmt(100 * e.depth)}% over some ${fmt(e.radius_km)} km`}</p>`;
+  }
+  return "";
+}
+function tipV2(h) {
+  if (h.town) { const tw = h.town; return `<div class="k">${t(h.ruin ? "ruins" : "city")}</div><div class="n">${esc(nm(tw.name) || t("unnamed_town"))}</div><div>${townLine(tw)}</div>`; }
+  if (h.tribe) return `<div class="k">${t("tribe")}</div><div class="n">${esc(tribeLabel(h.tribe, YEAR))}</div><div>${t("click")}</div>`;
+  if (h.drought) return `<div class="k">${t("climate")}</div><div class="n">${t("drought_h")}</div><div>${fy(h.drought.start)}–${fy(h.drought.end)}</div>`;
+  return null;
+}
+// timeline: global temperature strip under the realm curve, droughts as orange ticks
+function drawClimateStrip(g, X, w, h, n) {
+  if (!CLIM) return;
+  const y0 = h - 20, hh = 12, t0 = TL[0], t1 = TL[n - 1], pad = 9, Xt = yr => pad + (w - 2 * pad) * (yr - t0) / (t1 - t0);
+  for (let i = 0; i < CLIM.years.length - 1; i++) { const v = CLIM.dT[i], x0 = Xt(CLIM.years[i]), x1 = Xt(CLIM.years[i + 1]);
+    g.fillStyle = v >= 0 ? `rgba(196,84,52,${Math.min(0.85, 0.15 + Math.abs(v))})` : `rgba(52,104,170,${Math.min(0.85, 0.15 + Math.abs(v))})`; g.fillRect(x0, y0, Math.max(1, x1 - x0 + 0.5), hh); }
+  for (const e of CLIM.events) if (e.kind === "megadrought" && e.cont !== "the sea") { g.fillStyle = "rgba(205,110,30,0.9)"; g.fillRect(Xt(e.start), y0 + hh, Math.max(2, Xt(e.end) - Xt(e.start)), 3); }
+}
+function topTowns(n) { const l = []; for (const tw of TOWNS) { const p = townPop(tw, YEAR); if (p > 0 && tw.name) l.push([tw, p]); } return l.sort((a, b) => b[1] - a[1]).slice(0, n); }
 
 // ======================================================================= data
 function decode(im) { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext("2d", {willReadFrequently: true});
@@ -194,11 +335,11 @@ function farmShare() { const f = farmAt(YEAR); let a = 0, b = 0; for (let c = 0;
 
 // ======================================================================= political + farming layer, drawn in screen space
 // Only the pixels on screen are computed (no giant canvas inside the zoomed stage): light on memory, crisp 1-px borders.
-let lay = null, colQ = null, rowQ = null, prevD = null, curD = null;
+let lay = null, colQ = null, rowQ = null, prevD = null, curD = null, prevT = null, curT = null;
 function renderLayer() {
   if (!idx) return;
   const r = Math.min(window.devicePixelRatio || 1, 1.5), Wd = Math.max(1, Math.round(vw() * r)), Hd = Math.max(1, Math.round(vh() * r));
-  if (!lay || pol.width !== Wd || pol.height !== Hd) { pol.width = Wd; pol.height = Hd; lay = pctx.createImageData(Wd, Hd); colQ = new Int32Array(Wd); rowQ = new Int32Array(Hd); prevD = new Int32Array(Wd); curD = new Int32Array(Wd); }
+  if (!lay || pol.width !== Wd || pol.height !== Hd) { pol.width = Wd; pol.height = Hd; lay = pctx.createImageData(Wd, Hd); colQ = new Int32Array(Wd); rowQ = new Int32Array(Hd); prevD = new Int32Array(Wd); curD = new Int32Array(Wd); prevT = new Int32Array(Wd); curT = new Int32Array(Wd); }
   const data = lay.data; data.fill(0);
   for (let x = 0; x < Wd; x++) { const mx = ((x + 0.5) / r - tx) / s; colQ[x] = mx < 0 || mx >= W ? -1 : (mx / 2) | 0; }
   for (let y = 0; y < Hd; y++) { const my = ((y + 0.5) / r - ty) / s; rowQ[y] = my < 0 || my >= H ? -1 : ((my / 2) | 0) * PW; }
@@ -209,7 +350,7 @@ function renderLayer() {
   for (let y = 0; y < Hd; y++) {
     const rq = rowQ[y];
     for (let x = 0; x < Wd; x++) {
-      let d = -2;                                              // -2 sea / off-map, 0 stateless land, PET petty, else realm id
+      let d = -2, tb = -1;                                     // -2 sea / off-map, 0 stateless land, PET petty, else realm id; tb tribe
       const cq = colQ[x];
       if (rq >= 0 && cq >= 0) { const c = idx[rq + cq]; if (c) { const cell = c - 1, p = o ? o[cell] : 0; d = p ? (show[p] ? p : PET) : 0;
         const j = (y * Wd + x) * 4;
@@ -217,17 +358,22 @@ function renderLayer() {
           const cc = d * 3; let a = d === PET ? aP : aF; if (sel && d !== sel) a *= dim; if (sel && d === sel) a = Math.max(a, 0.58);
           data[j] = RGB[cc]; data[j + 1] = RGB[cc + 1]; data[j + 2] = RGB[cc + 2]; data[j + 3] = a * 255;
           if (d !== PET && R[d] && R[d].type === "forest" && cmode === "type" && x % 7 < 2 && y % 7 < 2) { data[j] *= 0.7; data[j + 1] *= 0.7; data[j + 2] *= 0.7; }
+        } else if (d === 0 && TRIBE && TRIBE[cell] >= 0) {          // tribal land: its own hue, deepening toward gold as farming arrives
+          tb = TRIBE[cell]; const fz = Math.min(1, farm[cell] / 0.5), m_ = 0.45 * fz, tc = tb * 3;
+          data[j] = TRIBEC[tc] * (1 - m_) + FC[0] * m_; data[j + 1] = TRIBEC[tc + 1] * (1 - m_) + FC[1] * m_; data[j + 2] = TRIBEC[tc + 2] * (1 - m_) + FC[2] * m_; data[j + 3] = 255 * (0.13 + 0.25 * fz);
         } else if (farm[cell] > 0.03) { data[j] = FC[0]; data[j + 1] = FC[1]; data[j + 2] = FC[2]; data[j + 3] = 255 * (0.16 + 0.32 * Math.min(1, farm[cell] / 0.5)); }
       } }
-      curD[x] = d;
+      curD[x] = d; curT[x] = tb;
       const left = x ? curD[x - 1] : d, upv = y ? prevD[x] : d;
+      if (tb >= 0 && s >= 0.12 && ((x && curT[x - 1] >= 0 && curT[x - 1] !== tb) || (y && prevT[x] >= 0 && prevT[x] !== tb))) {
+        const j = (y * Wd + x) * 4; data[j] = bc[0]; data[j + 1] = bc[1]; data[j + 2] = bc[2]; data[j + 3] = 70; }
       if (d !== -2 && ((left !== -2 && norm(left) !== norm(d) && (norm(left) || norm(d))) || (upv !== -2 && norm(upv) !== norm(d) && (norm(upv) || norm(d))))) {
         const j = (y * Wd + x) * 4, isSel = sel && (d === sel || left === sel || upv === sel);
         if (isSel) { data[j] = 214; data[j + 1] = 160; data[j + 2] = 40; data[j + 3] = 255; }
         else { data[j] = bc[0]; data[j + 1] = bc[1]; data[j + 2] = bc[2]; data[j + 3] = sel ? bc[3] * 0.55 : bc[3]; }
       }
     }
-    const t_ = prevD; prevD = curD; curD = t_;
+    const t_ = prevD; prevD = curD; curD = t_; const u_ = prevT; prevT = curT; curT = u_;
   }
   pctx.putImageData(lay, 0, 0);
 }
@@ -305,6 +451,7 @@ function draw() {
     let [x, y] = toScr(f.lon, f.lat); const L = layout(nm(f.name).toUpperCase(), sp.font, LANG === "zh" ? 0.3 : sp.sp); x = cl(x, tx + L.tot / 2 + 10, tx + W * s - L.tot / 2 - 10);
     drawText(L, sp.font, x, y, 0, sp.fill, null, 0, a * 0.85);
   }
+  drawDroughts(st);
   // the farming hearths, once farming has begun there
   for (const e of A.chronicle) if (e.kind === "hearth" && YEAR >= e.t && YEAR < A.first_state) {
     const [x, y] = toScr(e.lon, e.lat), r_ = 6 * ICON_G();
@@ -333,6 +480,7 @@ function draw() {
     const [x, y] = toScr(r.cap_lon, r.cap_lat), sz = 13 * ICON_G(), bb = [x - sz / 2, y - sz / 2, x + sz / 2, y + sz / 2];
     if (x < 0 || y < 0 || x > W_ || y > H_ || !free(bb, 1)) continue;
     icon("castle", x, y, sz, st.icon, st.iconHalo); occupy(bb); hits.push({b: bb, realm: pid, cap: true}); }
+  drawTowns(st);
   // natural features (level of detail from the year-8000 gazetteer)
   for (const f of F) {
     if (f.kind === "continent") continue;
@@ -354,6 +502,7 @@ function draw() {
       drawText(L, sp.font, cx, cy, ang, sp.fill, sp.halo, sp.hw); occupy(b); hits.push({b, f}); break;
     }
   }
+  drawTribes(st);
   drawScale(st);
 }
 function drawScale(st) {
@@ -370,6 +519,10 @@ function realmAtScreen(x, y) {
   const mx = (x - tx) / s, my = (y - ty) / s; if (mx < 0 || my < 0 || mx >= W || my >= H) return null;
   return realmAtMap(mx, my);
 }
+function tribeAtScreen(x, y) {
+  const mx = (x - tx) / s, my = (y - ty) / s; if (!TRIBE || mx < 0 || my < 0 || mx >= W || my >= H) return null;
+  const c = idx[Math.floor(my / 2) * PW + Math.floor(mx / 2)]; if (!c) return null; const tb = TRIBE[c - 1]; return tb >= 0 ? TRIBEBY[tb] : null;
+}
 function realmAtMap(mx, my) {
   const q = Math.floor(my / 2) * PW + Math.floor(mx / 2), c = idx[q]; if (!c) return null;
   if (k < 0) return 0; const p = OWN[k][c - 1]; if (!p) return 0; return frameData(k).show[p] ? p : -1;
@@ -383,10 +536,12 @@ function kindName(f) { return LANG === "zh" ? f.kind_zh : (KIND_EN[f.kind] || f.
 function tipFor(x, y) {
   const h = hitAt(x, y);
   if (h && h.hearth) return `<div class="k">${t("hearth_k")}</div><div class="n">${esc(nm(h.hearth.near))}</div><div>${t("hearth_since")} ${fy(Math.round(h.hearth.t))}</div>`;
+  if (h && (h.town || h.tribe || h.drought)) return tipV2(h);
   if (h && h.f) return `<div class="k">${esc(kindName(h.f))}</div><div class="n">${esc(nm(h.f.name))}</div><div>${t("click")}</div>`;
   const p = h && h.realm ? h.realm : realmAtScreen(x, y);
   if (p === null) return null;
-  if (p === 0) return `<div class="n">${t("stateless")}</div><div>${t(k < 0 ? "pre_tip" : "stateless_tip")}</div>`;
+  if (p === 0) { const tb = tribeAtScreen(x, y); if (tb) return `<div class="k">${t("tribe")}</div><div class="n">${esc(tribeLabel(tb, YEAR))}</div><div>${t("tribal_tip")}</div>`;
+    return `<div class="n">${t("stateless")}</div><div>${t(k < 0 ? "pre_tip" : "stateless_tip")}</div>`; }
   if (p === -1) return `<div class="n">${t("petty")}</div><div>${t("petty_tip")}</div>`;
   const r = R[p], a = frameData(k).area[p];
   return `<div class="k">${esc(typeName(r.type))}</div><div class="n">${esc(nm(r.name) || t("petty"))}</div><div>${fy(r.born)}–${r.ended ? fy(r.end) : t("standing")} · ${fmt(a / 1e6, 2)} ${t("mkm2")}</div><div>${t("click")}</div>`;
@@ -408,7 +563,8 @@ function factsEN(f) {
 function renderCard() {
   const el = $("card"); if (!card) { el.hidden = true; return; }
   let html = "";
-  if (card.kind === "realm") {
+  if (["town", "tribe", "drought"].includes(card.kind)) html = cardV2();
+  else if (card.kind === "realm") {
     const r = R[card.p], a = frameData(k).area[card.p] || 0;
     html = `<span class="badge">${swatch(r.type)}${esc(typeName(r.type))}</span><h3>${esc(nm(r.name))}</h3>
       <p>${fy(r.born)}–${r.ended ? fy(r.end) : t("standing")} · ${t("peak")} ${fmt(r.peak_km2 / 1e6, 2)} ${t("mkm2")} (${fy(r.peak_t)})${a > 0 ? ` · ${t("now")} ${fmt(a / 1e6, 2)}` : ""}</p>
@@ -424,6 +580,7 @@ function renderCard() {
   el.querySelector(".x").onclick = closeCard;
   el.querySelectorAll("[data-p]").forEach(b => b.onclick = () => select(+b.dataset.p, false, true));
   const more = el.querySelector('[data-a="more"]'); if (more) more.onclick = () => $("panel").scrollIntoView({behavior: "smooth", block: "start"});
+  const tp = el.querySelector('[data-a="tpeak"]'); if (tp) tp.onclick = () => { stopPlay(); setFrame(nearestFrame(card.tw.peak_t)); flyTo(card.tw.lon, card.tw.lat, Math.max(s, 0.3)); };
   const pk = el.querySelector('[data-a="peak"]'); if (pk) pk.onclick = () => { const r = R[card.p]; stopPlay(); setFrame(nearestFrame(r.peak_t)); flyTo(r.cap_lon, r.cap_lat, Math.max(s, 0.2)); };
 }
 function placeCard() { if (card && card.kind === "place") renderCard(); }
@@ -445,7 +602,8 @@ function drawTrack() {
   const c = $("tlc"), dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; c.width = w * dpr; c.height = h * dpr;
   const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
   const css = getComputedStyle(document.documentElement), ink = css.getPropertyValue("--ink-2").trim(), gold = css.getPropertyValue("--gold").trim(), rule = css.getPropertyValue("--rule").trim(), seal = css.getPropertyValue("--seal").trim();
-  const n = TL.length, pad = 9, X = i => pad + (w - 2 * pad) * i / (n - 1), base = h - 22, top = 14;
+  const n = TL.length, pad = 9, X = i => pad + (w - 2 * pad) * i / (n - 1), base = h - 24, top = 14;
+  drawClimateStrip(g, X, w, h, n);
   if (!trackVals) trackVals = TL.map(y => frameData(ownIndex(y)).named);
   const vals = trackVals, mx = Math.max(...vals, 1);
   g.beginPath(); g.moveTo(X(0), base); vals.forEach((v, i) => g.lineTo(X(i), base - (base - top) * v / mx)); g.lineTo(X(n - 1), base); g.closePath();
@@ -472,14 +630,22 @@ function panel() {
   P.innerHTML = `<div><span class="eyebrow">${t("this_year")}</span><h2>${yearStr(YEAR)}</h2></div>
     <div class="stats"><div><b>${fd.named}</b><span>${t("realms_now")}</span></div><div><b>${fmt(fd.big / 1e6, 2)}</b><span>${t("largest")} (${t("mkm2")})</span></div><div><b>${fmt(100 * farmShare())}%</b><span>${t("farmed")}</span></div></div>
     ${k >= 0 ? `<div><div class="eyebrow" style="color:var(--muted);margin-bottom:6px">${t("by_type_share")}</div><div class="bar">${TYPES.concat(["petty"]).map(ty => fd.byType[ty] > 0 ? `<span style="width:${(100 * fd.byType[ty] / tot).toFixed(2)}%;background:var(--t-${ty})"></span>` : "").join("")}</div></div>` : `<p class="pre">${t("pre_panel")}</p>`}
+    ${topTowns(5).length ? `<div><div class="eyebrow" style="color:var(--muted)">${t("top_cities")}</div><div class="list" id="tlist"></div></div>` : ""}
     <input class="search" id="q" type="search" placeholder="${t("search")}" value="${esc(q)}" aria-label="${t("search")}">
     <div><div class="eyebrow" style="color:var(--muted)">${q.trim() ? t("results") : t("top_realms")}</div><div class="list" id="rlist"></div></div>`;
+  const tl_ = P.querySelector("#tlist");
+  if (tl_) for (const [tw, p] of topTowns(5)) { const b = document.createElement("button"); b.className = "row";
+    b.innerHTML = `<span class="sw" style="background:${plate === "parch" ? "#7a2e1c" : "#c9a24a"};border-radius:50%"></span><span class="nm">${esc(nm(tw.name))}</span><span class="ar">${popStr(p * 1000)}</span>`;
+    b.onclick = () => { flyTo(tw.lon, tw.lat, Math.max(s, 0.3)); openCard({kind: "town", tw}); }; tl_.append(b); }
   const list = P.querySelector("#rlist"), ql = q.trim().toLowerCase();
   const matchN = n_ => n_ && (n_.toLowerCase().includes(ql) || (NAMEZH[n_] || "").includes(q.trim()));
   if (ql) {
     Object.values(R).filter(r => r.name && matchN(r.name)).sort((a, b) => b.peak_km2 - a.peak_km2).slice(0, 30).forEach(r => {
       const b = document.createElement("button"); b.className = "row"; b.innerHTML = `${swatch(r.type)}<span class="nm">${esc(nm(r.name))}</span><span class="ar">${fy(r.born)}–${fy(r.end)}</span>`;
       b.onclick = () => select(r.id, true, true); list.append(b); });
+    TOWNS.filter(tw => tw.name && matchN(tw.name)).sort((a, b) => b.peak - a.peak).slice(0, 12).forEach(tw => {
+      const b = document.createElement("button"); b.className = "row"; b.innerHTML = `<span></span><span class="nm">${esc(nm(tw.name))}</span><span class="ar">${t("city")} · ${fy(tw.born)}</span>`;
+      b.onclick = () => { if (townPop(tw, YEAR) <= 0) setFrame(nearestFrame(tw.peak_t)); flyTo(tw.lon, tw.lat, Math.max(s, 0.3)); openCard({kind: "town", tw}); }; list.append(b); });
     F.filter(f => matchN(f.name)).slice(0, 20).forEach(f => {
       const b = document.createElement("button"); b.className = "row"; b.innerHTML = `<span></span><span class="nm">${esc(nm(f.name))}</span><span class="ar">${esc(kindName(f))}</span>`;
       b.onclick = () => { const pt = featurePoint(f); flyTo(pt.lon, pt.lat, Math.max(s, Math.min(0.6, (f.s0 || 0.2) * 1.4 + 0.05))); openCard({kind: "place", f}); }; list.append(b); });
@@ -531,8 +697,11 @@ const up = e => {
     const r = viewer.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = hitAt(x, y);
     tip.hidden = true;
     if (h && h.f) { openCard({kind: "place", f: h.f}); }                      // a place name: its introduction
+    else if (h && h.town) openCard({kind: "town", tw: h.town});
+    else if (h && h.tribe) openCard({kind: "tribe", tb: h.tribe});
+    else if (h && h.drought) openCard({kind: "drought", e: h.drought});
     else { const p = h && h.realm ? h.realm : realmAtScreen(x, y);
-      if (p > 0) select(p, false, true); else { sel = null; closeCard(); panel(); apply(); } }
+      if (p > 0) select(p, false, true); else { const tb = p === 0 ? tribeAtScreen(x, y) : null; sel = null; if (tb) openCard({kind: "tribe", tb}); else closeCard(); panel(); apply(); } }
   }
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = null; if (!ptrs.size) { viewer.classList.remove("dragging"); down = null; } };
 viewer.addEventListener("pointerup", up); viewer.addEventListener("pointercancel", up);
@@ -553,7 +722,7 @@ const TYPE_INFO = {en: {
   steppe: ["Barfield 1989 · Turchin et al. 2013", "Horse peoples of the grassland. Their strength comes from tribute and plunder of the farming realms they border; when they conquer farmland they settle and rule it."],
   highland: ["Scott 2009", "Realms behind mountain walls. Rugged land defends itself: states take the valleys first, and upland peoples keep their independence longest."],
   forest: ["Rainforest belt", "Realms of the equatorial forest, typed by geography alone: the model has no special rule for them, so they show where rainforest happens to carry dense farming peoples."]}};
-const ABL_ORDER = ["baseline", "circ", "hyd", "asab", "steppe", "terrain", "reach", "sea", "shuffle"];
+const ABL_ORDER = ["baseline", "circ", "hyd", "asab", "steppe", "terrain", "reach", "sea", "shuffle", "climate", "const"];
 const median = v => { const a = v.filter(x => x !== null && x !== undefined && !Number.isNaN(x)).sort((p, q) => p - q); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : null; };
 function figures() {
   const big = Object.values(R).filter(r => r.name).sort((a, b) => b.peak_km2 - a.peak_km2)[0];
@@ -606,19 +775,59 @@ function charts() {
   const M_ = (a, f) => median((A.ablation[a] || []).map(f));
   const maxA = a => M_(a, x => x.maxA ? x.maxA / 1e6 : null), life = a => M_(a, x => x.life), rug = a => M_(a, x => x.sl_rug), flat = a => M_(a, x => x.sl_flat);
   const F_ = LANG === "zh" ? FINDINGS_ZH : FINDINGS_EN;
-  $("findings").innerHTML = F_({maxA, life, rug, flat, circ1: a => M_(a, x => x.circ1), circF: a => M_(a, x => x.circF)}).map(s_ => `<li>${s_}</li>`).join("");
+  $("findings").innerHTML = F_({maxA, life, rug, flat, circ1: a => M_(a, x => x.circ1), circF: a => M_(a, x => x.circF), lag: a => M_(a, x => x.lag),
+    nomad: a => M_(a, x => x.nomad), effN: a => M_(a, x => x.effN)}).map(s_ => `<li>${s_}</li>`).join("");
+  climateEssay();
 }
 function FINDINGS_EN(m) {
   const f1 = v => fmt(v, 1), f0 = v => fmt(v), p = v => fmt(100 * v);
   return [
-    `<b>Horses make empires bigger and shorter-lived.</b> Without steppe peoples and cavalry, the largest realm shrinks from ${f1(m.maxA("baseline"))} to ${f1(m.maxA("steppe"))} million km², and great powers last ${f0(m.life("steppe"))} instead of ${f0(m.life("baseline"))} years. Turchin and colleagues tie the largest Old World empires to the spread of warhorse technology; here the horse also shortens their lives.`,
-    `<b>Distance is what keeps empires in check.</b> When power no longer fades with distance from the capital, realms balloon to ${f1(m.maxA("reach"))} million km² and fall within ${f0(m.life("reach"))} years.`,
-    `<b>Where the hills and canals lie matters less than how power moves.</b> With the terrain shuffled among the farmland (same people and coasts, scrambled hills, steppe, irrigation and surroundings), the largest realm is ${f1(m.maxA("shuffle"))} against ${f1(m.maxA("baseline"))} million km², great powers last ${f0(m.life("shuffle"))} against ${f0(m.life("baseline"))} years, and Kaldfell is still reached in every run.`,
-    `<b>Circumscription and irrigation leave little trace.</b> Switching off either rule moves the largest realm by a few percent and lifespans by about ten years. The first states sit in less hemmed-in country than the average farm (index ${fmt(m.circ1("baseline"), 2)} against ${fmt(m.circF("baseline"), 2)}), because they need dense populations first, and none stood on irrigation-dependent land: in this world Carneiro's and Wittfogel's mechanisms are real but small.`,
+    `<b>Horses set the rhythm of empire.</b> Without steppe peoples and cavalry, great powers last ${f0(m.life("steppe"))} years instead of ${f0(m.life("baseline"))}, and the largest realm is ${f1(m.maxA("steppe"))} against ${f1(m.maxA("baseline"))} million km². Turchin and colleagues tie the largest Old World empires to the warhorse; here the horse above all shortens their lives.`,
+    `<b>Distance is what keeps empires in check.</b> When power no longer fades with distance from the capital, one realm swallows almost everything: the largest reaches ${f1(m.maxA("reach"))} million km², the world holds the equivalent of ${f0(m.effN("reach"))} equal realms instead of ${f0(m.effN("baseline"))}, and great powers fall within ${f0(m.life("reach"))} years.`,
+    `<b>Geography matters, through the steppe frontier.</b> With hills, steppe, irrigation and surroundings shuffled among the farmland (same people and coasts), the first states appear about ${f0(m.lag("baseline") - m.lag("shuffle"))} years sooner after farming, great powers last ${f0(m.life("shuffle"))} instead of ${f0(m.life("baseline"))} years, and steppe peoples found ${p(m.nomad("shuffle"))}% of great powers instead of ${p(m.nomad("baseline"))}%. Where the grassland meets the fields decides where nomads rise, revolt and push in; scrambling it scrambles that frontier. An earlier version of this model, without steppe revolts or drought, found geography almost irrelevant: the answer depends on which mechanisms connect place to power.`,
+    `<b>Circumscription and irrigation leave little trace.</b> Switching off either rule moves the largest realm by a few percent and lifespans by about ten years. The first states sit in less hemmed-in country than the average farm (index ${fmt(m.circ1("baseline"), 2)} against ${fmt(m.circF("baseline"), 2)}), because they need dense populations first: in this world Carneiro's and Wittfogel's mechanisms are real but small.`,
     `<b>Mountain refuges are a small effect here.</b> At year 7000, ${p(m.rug("baseline"))}% of rugged farmland is outside any state against ${p(m.flat("baseline"))}% of flat farmland; without the defensive bonus of rough terrain both fall to ${p(m.rug("terrain"))}%. Once realms consolidate their territory, few pockets of the stateless survive anywhere.`,
     `<b>No seafaring knowledge, no Kaldfell.</b> With knowledge of the sea switched off, not one of sixteen runs reaches Kaldfell; with it, every run does.`];
 }
 let FINDINGS_ZH = FINDINGS_EN;
+// ---- climate essay: temperature history and the timing test (full model vs a placebo history without climate shocks)
+function climateEssay() {
+  if (!CLIM || !CLIM.experiment) { $("climate").hidden = true; return; }
+  const css = getComputedStyle(document.documentElement), ink = css.getPropertyValue("--ink").trim(), mut = css.getPropertyValue("--muted").trim(),
+    rule = css.getPropertyValue("--rule").trim(), seal = css.getPropertyValue("--seal").trim(), gold = css.getPropertyValue("--gold").trim();
+  const yrs = CLIM.years, dT = CLIM.dT, Wc = 640, Hc = 170, X = y => 40 + (Wc - 52) * y / yrs[yrs.length - 1], Y = v => 20 + (Hc - 50) * (1 - (v + 1) / 2);
+  let g = `<svg viewBox="0 0 ${Wc} ${Hc}" style="max-width:760px" role="img" aria-label="${esc(t("cl_temp"))}">`;
+  for (const e of CLIM.events) if (e.kind === "megadrought" && e.cont !== "the sea") g += `<rect x="${X(e.start).toFixed(1)}" y="${Hc - 28}" width="${Math.max(2, X(e.end) - X(e.start)).toFixed(1)}" height="6" fill="#cd6e1e" fill-opacity="0.85"/>`;
+  for (const v of [-1, -0.5, 0, 0.5, 1]) g += `<line x1="40" x2="${Wc - 12}" y1="${Y(v)}" y2="${Y(v)}" stroke="${rule}"/><text x="34" y="${Y(v) + 4}" text-anchor="end" font-size="10.5" fill="${mut}" font-family="IBM Plex Mono, monospace">${v > 0 ? "+" : ""}${fmt(v, 1)}</text>`;
+  g += `<path d="${yrs.map((y, i) => `${i ? "L" : "M"}${X(y).toFixed(1)},${Y(dT[i]).toFixed(1)}`).join("")}" fill="none" stroke="${ink}" stroke-width="1.2"/>`;
+  for (let y = 0; y <= yrs[yrs.length - 1]; y += 2000) g += `<text x="${X(y)}" y="${Hc - 8}" text-anchor="middle" font-size="10.5" fill="${mut}" font-family="IBM Plex Mono, monospace">${fy(y)}</text>`;
+  g += `<line x1="${X(A.first_state)}" x2="${X(A.first_state)}" y1="14" y2="${Hc - 30}" stroke="${seal}" stroke-dasharray="3 3"/><text x="${X(A.first_state) + 4}" y="22" font-size="10.5" fill="${seal}" font-family="IBM Plex Sans Condensed, sans-serif">${esc(t("cl_first_state"))}</text></svg>`;
+  const E = CLIM.experiment, full = E.final || E.full, pl = E.const, kinds = ["steppe_revolt", "nomads", "breakup", "secession", "city_razed"];
+  const xs = kinds.flatMap(kk => [full[kk], pl[kk]]).flatMap(q => q && q.enrich_ci95 ? q.enrich_ci95 : q && q.enrich_mean ? [q.enrich_mean] : []);
+  const lo = Math.min(0.5, ...xs), hi = Math.max(1.6, ...xs), Wd = 420, LW = 150, rh = 24, Hd = kinds.length * rh + 34, XX = v => LW + (Wd - LW - 14) * (v - lo) / (hi - lo);
+  let h2 = `<svg viewBox="0 0 ${Wd} ${Hd}" style="max-width:560px" role="img" aria-label="${esc(t("cl_timing"))}"><line x1="${XX(1)}" x2="${XX(1)}" y1="6" y2="${Hd - 22}" stroke="${mut}" stroke-dasharray="3 3"/>`;
+  kinds.forEach((kk, i) => { const y = 14 + i * rh;
+    h2 += `<text x="${LW - 8}" y="${y + 4}" text-anchor="end" font-size="11.5" fill="${ink}" font-family="IBM Plex Sans Condensed, sans-serif">${esc(t("ev_" + kk))}</text>`;
+    [[pl[kk], ink, 0.45, -4], [full[kk], gold, 1, 4]].forEach(([q, c_, op, dy]) => { if (!q || q.enrich_mean === null) return;
+      if (q.enrich_ci95) h2 += `<line x1="${XX(q.enrich_ci95[0]).toFixed(1)}" x2="${XX(q.enrich_ci95[1]).toFixed(1)}" y1="${y + dy}" y2="${y + dy}" stroke="${c_}" stroke-opacity="${op}" stroke-width="2"/>`;
+      h2 += `<circle cx="${XX(q.enrich_mean).toFixed(1)}" cy="${y + dy}" r="4" fill="${c_}" fill-opacity="${op}"/>`; }); });
+  for (const v of [0.5, 1, 1.5, 2]) if (v >= lo && v <= hi) h2 += `<text x="${XX(v)}" y="${Hd - 8}" text-anchor="middle" font-size="10.5" fill="${mut}" font-family="IBM Plex Mono, monospace">${fmt(v, 1)}×</text>`;
+  h2 += "</svg>";
+  $("climcharts").innerHTML = `<div class="chart" style="grid-column:1/-1"><h3>${esc(t("cl_temp"))}</h3><p>${esc(t("cl_temp_u"))}</p>${g}</div>
+    <div class="chart" style="grid-column:1/-1"><h3>${esc(t("cl_timing"))}</h3><p>${esc(t("cl_timing_u"))}</p>${h2}</div>`;
+  const M_ = (a, f) => median((A.ablation[a] || []).map(f));
+  const m = {life: a => M_(a, x => x.life), full, pl, nT: A.n_towns, nR: A.n_razed};
+  $("climtext").innerHTML = (LANG === "zh" && typeof CLIM_ZH === "function" ? CLIM_ZH(m) : CLIM_EN(m)).map(p => `<p>${p}</p>`).join("");
+}
+function CLIM_EN(m) {
+  const e = q => q && q.enrich_mean !== null ? fmt(q.enrich_mean, 2) : "–", ci = q => q && q.enrich_ci95 ? `${fmt(q.enrich_ci95[0], 2)}–${fmt(q.enrich_ci95[1], 2)}` : "";
+  const sh = 100 * (1 - m.life("baseline") / m.life("const"));
+  return [`<b>Globally the swings are small; locally they are not.</b> A change of one degree in the world's mean temperature moves the number of people the planet can feed by about one percent, much as on Earth. But a great drought can cut the people of a region by up to two fifths for a few generations, and these blows fall unevenly, on one valley or steppe at a time.`,
+    `<b>Drought drives the nomads.</b> When the grassland dries, its peoples raid and rise against the farming empires that rule them: steppe revolts are ${e(m.full.steppe_revolt)} times as common in dry decades as chance would have it (95% interval ${ci(m.full.steppe_revolt)}), against ${e(m.pl.steppe_revolt)} in a placebo history where the same decades brought no drought. This is the push Bai and Kung found in two thousand years of Chinese records.`,
+    `<b>Hunger shortens empires, but does not time their fall.</b> Great powers last ${fmt(m.life("baseline"))} years with the climate history against ${fmt(m.life("const"))} without it, about ${fmt(sh)}% shorter. Yet great break-ups are not clearly concentrated in famine decades (${e(m.full.breakup)} against ${e(m.pl.breakup)} in the placebo): in this model cohesion and conquest bring empires down, and hard times only add weight. Climate is one push among several, as in most of the historical literature.`,
+    `<b>Cities die by the sword.</b> Of ${fmt(m.nT)} towns that grew past fifteen thousand people, ${fmt(m.nR)} were taken and razed at least once; none was abandoned for hunger alone, because even the worst droughts never emptied a city's hinterland. Sackings are, if anything, rarer in famine decades (${e(m.full.city_razed)}×): hungry armies attack less.`];
+}
+let CLIM_ZH = null;
 function chronicle() {
   const box = $("chron"); box.innerHTML = "";
   for (const e of A.chronicle) {
@@ -636,10 +845,14 @@ function chronText(e) {
   switch (e.kind) {
     case "hearth": return `Farming begins in ${esc(nm(e.cont))}, near ${esc(nm(e.near))}: one of the four hearths of this world.`;
     case "nav": return `People learn to sail along the coasts; straits of up to about 300 km can now be crossed.`;
-    case "pristine": return `A first state arises in ${esc(nm(e.cont))}, near ${esc(nm(e.near))}.` + (e.heir_name ? ` Its line leads to the ${rn(e.heir_name, e.heir)}.` : "");
+    case "pristine": return `A first state arises in ${esc(nm(e.cont))}, near ${esc(nm(e.near))}${e.tribe ? `, among the ${esc(nm(e.tribe))} tribes` : ""}.` + (e.heir_name ? ` Its line leads to the ${rn(e.heir_name, e.heir)}.` : "");
     case "nomads": return `Horse peoples of the steppe near ${esc(nm(e.near))} unite into a confederacy.` + (e.heir_name ? ` Their heirs include the ${rn(e.heir_name, e.heir)}.` : "");
     case "colony": return e.where === "Kaldfell" ? `First ships reach <b>Kaldfell</b>, landing near ${esc(nm(e.near))}.${e.realm_name ? ` They sail for the ${rn(e.realm_name, e.realm)}.` : ""}` : `First settlers reach ${esc(nm(e.where))}${e.realm_name ? `, sailing for the ${rn(e.realm_name, e.realm)}` : ""}.`;
     case "peak": return `The ${rn(e.realm_name, e.realm)} stands at its height: ${fmt(e.km2 / 1e6, 1)} million km².`;
+    case "drought": return `A great drought settles on ${esc(nm(e.cont))} around ${esc(nm(e.near))}, cutting the rains by up to ${fmt(100 * e.depth)}% for ${fmt(e.years)} years.`;
+    case "volcano": return `Great eruptions darken the sky: the world cools by about ${fmt(-e.dT, 1)} °C for a generation.`;
+    case "razed": return `<b>${esc(nm(e.town))}</b>, once a city of ${popStr(e.peak)}, is taken and razed${e.by ? ` by the ${rn(e.by)}` : ""}.`;
+    case "metropolis": return `<b>${esc(nm(e.town))}</b> becomes the greatest city of its age, with ${popStr(e.peak)} people.`;
   }
   return "";
 }
@@ -669,11 +882,11 @@ function method() {
 }
 let METHOD_ZH = null, CREDITS_ZH = null;
 function METHOD_EN() {
-  return [["People and farming", `<p>Population and farmland come from the baseline history of this world: farming spreads from four hearths as a travelling wave calibrated on the European Neolithic, and people grow towards a carrying capacity calibrated on Earth around 1500 CE. States never change those numbers before year 8000.</p>`],
-    ["States", `<p>On a grid of 78 km cells, every ten years: dense farmland may become a state (more readily when hemmed in or irrigated, and in cities); realms fight their neighbours with power that fades with distance from the capital; cohesion grows on contested frontiers and decays in safe interiors; large realms with low cohesion break apart; nomads rise beside rich farmland and draw tribute; seafaring knowledge builds on coasts and opens islands and new continents.</p>`],
-    ["Calibration", `<p>Soft targets, as rough Earth analogues:</p><ul><li>first state 4,000–6,000 years after farming begins</li><li>largest realm 2–6 million km² late in the history (years 8000+); the largest of all, the Great Horde of Coldley, reached 6.4 million around year 5650</li><li>great powers last 200–350 years on average (Arbesman 2011: about 220; Ciliberti 2025: about 300)</li><li>steppe peoples found 8–35% of great powers</li></ul><p>The core parameters came from 384 random sets on an earlier version of the model. Three rules were added afterwards (nomad tribute, island stepping stones, territorial consolidation); they were tuned and checked rather than searched again. The final set meets most targets in a typical run, and the history shown here is the run of sixteen closest to their medians.</p>`],
-    ["Limits", `<ul><li>Areas on this page are approximate (78 km cells).</li><li>No languages, religions, trade wars or diplomacy; war is the only way realms grow.</li><li>Petty states are grouped, not drawn one by one.</li><li>Realms are typed by geography, which the rules also use; the experiments above are what show geography's effect.</li></ul>`],
-    ["Sources", `<p>Carneiro 1970 (circumscription); Wittfogel 1957 (hydraulic society); Ibn Khaldun and Turchin 2003 (asabiya); Barfield 1989 (shadow empires); Turchin, Currie, Turner & Gavrilets 2013, PNAS (war and cavalry); Scott 2009 (Zomia); Boulding 1962 (loss-of-strength gradient); Arbesman 2011 and Ciliberti 2025 (empire life-spans).</p>`]];
+  return [["Climate, people and farming", `<p>A climate history modelled on Earth's Holocene (warm optimum, slow cooling, volcanic winters, regional droughts) shifts the climate model of this world between its present state and its ice-age and greenhouse runs; carrying capacity is recomputed in twenty climate states with the same Earth-calibrated model (about 500 million people around 1500 CE). Farming spreads from four hearths as a travelling wave calibrated on the European Neolithic; people grow toward what the land feeds that decade and starve or flee when it feeds fewer.</p>`],
+    ["Tribes, towns and states", `<p>From the start both old continents are peopled: the land is divided among some four hundred tribes, foragers until farming arrives. On a grid of 78 km cells, every ten years: dense farmland may become a state, most readily around big towns; realms fight with power that fades with distance from the capital; cohesion grows on contested frontiers; large realms with low cohesion break apart, more easily when the land feeds fewer than it used to; nomads rise beside rich farmland and in revolt against farming empires, pushed by drought; a realm's land must stay in one piece; seafaring knowledge builds on coasts. Towns are founded where the hinterland is dense, grow toward a share of it (capitals toward a share of their realm), are sacked when taken and sometimes razed.</p>`],
+    ["Calibration", `<p>Soft targets, as rough Earth analogues:</p><ul><li>first state 4,000–6,000 years after farming begins</li><li>largest realm 2–8 million km² late in the history</li><li>great powers last 200–350 years on average (Arbesman 2011; Ciliberti 2025)</li><li>steppe peoples found 8–35% of great powers</li><li>15–30 equivalent realms, the ten largest holding half to three quarters of state land</li><li>largest city 0.3–1.2 million, ten to forty cities over 100,000, 5–15% of people in towns, rank-size slope near 1</li></ul><p>384 random parameter sets, a refined search of 384 more around the best, then the best twelve with eight seeds each. The chosen set meets nearly all targets in a typical run (great powers live a little long, at about 380 years, and steppe peoples found about 40% of them); the history shown is the run of sixteen closest to their medians.</p>`],
+    ["Limits", `<ul><li>Areas are approximate (78 km cells); the climate model sees the world at about 600 km.</li><li>No languages, religions, trade or diplomacy; war is the only way realms grow.</li><li>Population responds to climate but not to states: wars do not kill farmers, and no city is ever emptied by hunger alone.</li><li>Tribes are drawn from population alone, about 400 km apart; their names are invented.</li><li>A few empires stay great for very long (the longest over two thousand years): the average is calibrated, the tail is not.</li></ul>`],
+    ["Sources", `<p>Carneiro 1970; Wittfogel 1957; Ibn Khaldun and Turchin 2003; Barfield 1989; Turchin, Currie, Turner & Gavrilets 2013 (PNAS); Turchin & Nefedov 2009 (Secular Cycles); Zhang et al. 2007 (PNAS, climate and war in China); Bai & Kung 2011 (Review of Economics and Statistics, rainfall and nomad incursions); Pederson et al. 2014 (PNAS, pluvials and the Mongols); Scott 2009; Boulding 1962; Arbesman 2011; Ciliberti 2025; Chandler 1987 and Modelski 2003 (historical city sizes).</p>`]];
 }
 const CREDITS_EN = `Simulated on the Fir cluster (Digital Research Alliance of Canada). Map icons from game-icons.net by Delapouite, Lorc and Caro Asercion, CC BY 3.0. Fonts: IM Fell English (SIL Open Font License), Source Serif 4, IBM Plex, Noto Serif SC, ZCOOL XiaoWei. All names are invented.`;
 
@@ -705,7 +918,11 @@ const fontsReady = Promise.all(['16px "IM Fell English"', 'italic 16px "IM Fell 
 (async () => {
   try {
     const J = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); });
-    const [s_, a_, lod, ic, zh] = await Promise.all([J("data/states.json"), J("data/atlas.json"), J("data/lod.json"), J("data/icons.json"), J("data/zh.json").catch(() => null)]);
+    const [s_, a_, lod, ic, zh, tw_, tr_, cl_] = await Promise.all([J("data/states.json"), J("data/atlas.json"), J("data/lod.json"), J("data/icons.json"), J("data/zh.json").catch(() => null),
+      J("data/towns.json").catch(() => null), J("data/tribes.json").catch(() => null), J("data/climate.json").catch(() => null)]);
+    if (tw_) { TOWNS = tw_.towns; TW0 = tw_.t0; TWDT = tw_.dt; }
+    if (tr_) { TRIBES = tr_.tribes; TRIBES.forEach(x => TRIBEBY[x.id] = x); buildTribeColours(); }
+    CLIM = cl_;
     S = s_; A = a_; F = lod.features.filter(f => NATURAL.has(f.kind)); OBS = lod.obstacles || {};
     for (const [kk, d] of Object.entries(ic)) P2D[kk] = new Path2D(d);
     S.realms.forEach(r => { R[r.id] = r; NPOL = Math.max(NPOL, r.id + 1); });
@@ -714,6 +931,8 @@ const fontsReady = Promise.all(['16px "IM Fell English"', 'italic 16px "IM Fell 
     const nAt = Math.ceil(S.times.length / S.atlas_frames);
     const [ii, fm, fj, ...atl] = await Promise.all([loadImg("data/index_4096.png"), loadImg("data/farm.png"), J("data/farm.json"),
       ...Array.from({length: nAt}, (_, i) => loadImg(`data/own_${String(i).padStart(2, "0")}.png`).catch(() => null))]);
+    if (TRIBES.length) { const tim = await loadImg("data/tribe.png"), td = decode(tim); TRIBE = new Int32Array(tim.naturalWidth * tim.naturalHeight);
+      for (let q = 0; q < TRIBE.length; q++) TRIBE[q] = ((td[q * 4] << 16) | (td[q * 4 + 1] << 8) | td[q * 4 + 2]) - 1; }
     let d = decode(ii); idx = new Int32Array(PW * PH);
     for (let q = 0; q < PW * PH; q++) idx[q] = (d[q * 4] << 16) | (d[q * 4 + 1] << 8) | d[q * 4 + 2];
     d = null;
@@ -746,9 +965,9 @@ window.__atlas = {get s() { return s; }, get k() { return k; }, setS(v) { const 
 FINDINGS_ZH = m => {
   const f1 = v => fmt(v, 1), f0 = v => fmt(v), p = v => fmt(100 * v);
   return [
-    `<b>马匹让帝国更大，也更短命。</b>去掉草原民族和骑兵后，最大国家的面积从 ${f1(m.maxA("baseline"))} 缩小到 ${f1(m.maxA("steppe"))} 百万平方公里，大国的寿命从 ${f0(m.life("baseline"))} 年延长到 ${f0(m.life("steppe"))} 年。图尔钦等人把旧大陆最大的帝国与战马技术的扩散联系起来；在这里，马匹还缩短了帝国的寿命。`,
-    `<b>距离限制了帝国。</b>如果权力不再随离首都的距离衰减，国家会膨胀到 ${f1(m.maxA("reach"))} 百万平方公里，并在 ${f0(m.life("reach"))} 年内瓦解。`,
-    `<b>山与渠在哪里，不如权力怎样流动重要。</b>把农耕区的地形随机打乱（人口和海岸不变，打乱山地、草原、灌溉和周边环境）后，最大国家是 ${f1(m.maxA("shuffle"))} 对 ${f1(m.maxA("baseline"))} 百万平方公里，大国寿命 ${f0(m.life("shuffle"))} 对 ${f0(m.life("baseline"))} 年，而且每一次模拟仍然抵达卡尔德费尔。`,
+    `<b>马匹决定了帝国的节奏。</b>去掉草原民族和骑兵后，大国的寿命从 ${f0(m.life("baseline"))} 年变成 ${f0(m.life("steppe"))} 年，最大国家是 ${f1(m.maxA("steppe"))} 对 ${f1(m.maxA("baseline"))} 百万平方公里。图尔钦等人把旧大陆最大的帝国与战马联系起来；在这里，马匹首先缩短了帝国的寿命。`,
+    `<b>距离限制了帝国。</b>如果权力不再随离首都的距离衰减，一个国家会吞掉几乎一切：最大的国家达到 ${f1(m.maxA("reach"))} 百万平方公里，世界相当于只剩 ${f0(m.effN("reach"))} 个同样大的国家（完整模型是 ${f0(m.effN("baseline"))} 个），大国在 ${f0(m.life("reach"))} 年内瓦解。`,
+    `<b>地理确实有作用，而且是通过草原边疆起作用。</b>把农耕区的山地、草原、灌溉和周边环境随机打乱（人口和海岸不变）后，农业出现到第一个国家诞生提前了约 ${f0(m.lag("baseline") - m.lag("shuffle"))} 年，大国寿命从 ${f0(m.life("baseline"))} 年变成 ${f0(m.life("shuffle"))} 年，草原民族建立的大国从 ${p(m.nomad("baseline"))}% 降到 ${p(m.nomad("shuffle"))}%。草原和农田在哪里相接，决定了游牧民在哪里兴起、反叛、南下；打乱地理就打乱了这条边疆。这个模型的早期版本没有草原反叛和旱灾，当时得出的结论是"地理几乎无关紧要"：答案取决于是哪些机制把地方和权力连在一起。`,
     `<b>环境限定和灌溉的痕迹很浅。</b>关掉其中任一条规则，最大国家的面积只变化几个百分点，寿命变化约十年。最早的国家所在地被包围的程度反而低于一般农田（指数 ${fmt(m.circ1("baseline"), 2)} 对 ${fmt(m.circF("baseline"), 2)}），因为国家首先需要稠密的人口；而且没有一个建立在依赖灌溉的土地上。在这个世界，卡内罗和魏特夫的机制存在，但作用很小。`,
     `<b>山地庇护在这里是小效应。</b>第 7000 年，崎岖农田中有 ${p(m.rug("baseline"))}% 不属于任何国家，平坦农田为 ${p(m.flat("baseline"))}%；去掉地形的防御加成后，两者都降到 ${p(m.rug("terrain"))}%。国家整合领土之后，无论在哪里，无国家的人群都所剩无几。`,
     `<b>没有航海知识，就没有卡尔德费尔。</b>关掉航海知识后，16 次模拟没有一次抵达卡尔德费尔；保留它，每一次都能抵达。`];
@@ -758,7 +977,11 @@ CHRON_ZH = e => {
   switch (e.kind) {
     case "hearth": return `${esc(nm(e.cont))}在${esc(nm(e.near))}附近开始务农：这个世界的四个农业起源地之一。`;
     case "nav": return `人们学会沿海岸航行，约 300 公里以内的海峡从此可以跨越。`;
-    case "pristine": return `${esc(nm(e.cont))}在${esc(nm(e.near))}附近出现了一个最早的国家。` + (e.heir_name ? `它的谱系后来发展为${rn(e.heir_name, e.heir)}。` : "");
+    case "drought": return `${esc(nm(e.cont))}${esc(nm(e.near))}一带遭遇大旱，降水最多减少 ${fmt(100 * e.depth)}%，持续 ${fmt(e.years)} 年。`;
+    case "volcano": return `接连的大火山喷发遮天蔽日：全球降温约 ${fmt(-e.dT, 1)} °C，持续一代人。`;
+    case "razed": return `<b>${esc(nm(e.town))}</b>，这座人口曾达 ${popStr(e.peak)}的城市，${e.by ? `被${rn(e.by)}` : ""}攻破并夷为平地。`;
+    case "metropolis": return `<b>${esc(nm(e.town))}</b>成为当时世界最大的城市，人口 ${popStr(e.peak)}。`;
+    case "pristine": return `${esc(nm(e.cont))}在${esc(nm(e.near))}附近${e.tribe ? `的${esc(nm(e.tribe))}诸部中` : ""}出现了一个最早的国家。` + (e.heir_name ? `它的谱系后来发展为${rn(e.heir_name, e.heir)}。` : "");
     case "nomads": return `${esc(nm(e.near))}附近草原上的马背民族结成部落联盟。` + (e.heir_name ? `其后继者包括${rn(e.heir_name, e.heir)}。` : "");
     case "colony": return e.where === "Kaldfell" ? `第一批船抵达<b>${esc(nm("Kaldfell"))}</b>，在${esc(nm(e.near))}附近登陆。${e.realm_name ? `他们为${rn(e.realm_name, e.realm)}出航。` : ""}`
       : `第一批移民抵达${e.where === "the outer islands" ? "外海诸岛" : esc(nm(e.where))}${e.realm_name ? `，他们为${rn(e.realm_name, e.realm)}出航` : ""}。`;
@@ -777,4 +1000,17 @@ METHOD_ZH = () => [
   ["局限", `<ul><li>页面上的面积是近似值（78 公里网格）。</li><li>没有语言、宗教、贸易和外交；战争是国家扩张的唯一途径。</li><li>小邦合并显示，没有逐个画出。</li><li>国家按地理归类，而规则本身也用到了地理；地理的作用要看上面的对照实验。</li></ul>`],
   ["参考文献", `<p>Carneiro 1970（环境限定论）；Wittfogel 1957（水利社会）；伊本·赫勒敦与 Turchin 2003（凝聚力 asabiya）；Barfield 1989（影子帝国）；Turchin, Currie, Turner & Gavrilets 2013, PNAS（战争与骑兵）；Scott 2009（佐米亚）；Boulding 1962（力量随距离衰减）；Arbesman 2011 与 Ciliberti 2025（帝国寿命）。</p>`]];
 CREDITS_ZH = `在加拿大数字研究联盟的 Fir 集群上模拟。地图图标来自 game-icons.net，作者 Delapouite、Lorc、Caro Asercion，CC BY 3.0 授权。字体：IM Fell English（SIL 开源字体许可）、Source Serif 4、IBM Plex、思源宋体、站酷小薇体。所有地名均为虚构。`;
+CLIM_ZH = m => {
+  const e = q => q && q.enrich_mean !== null ? fmt(q.enrich_mean, 2) : "–", ci = q => q && q.enrich_ci95 ? `${fmt(q.enrich_ci95[0], 2)}–${fmt(q.enrich_ci95[1], 2)}` : "";
+  const sh = 100 * (1 - m.life("baseline") / m.life("const"));
+  return [`<b>全球的波动很小，局地的打击不小。</b>全球平均气温变化 1 °C，这颗星球能养活的总人口只变化约 1%，和地球的情况相近。但一场大旱能让一个地区的人口在几代人之内减少多达四成，而且打击是不均匀的，一次只落在一片河谷或一片草原上。`,
+    `<b>旱灾驱动游牧民。</b>草原变干时，牧民会劫掠、并起来反抗统治他们的农耕帝国：旱年里的草原反叛是随机情况下的 ${e(m.full.steppe_revolt)} 倍（95% 区间 ${ci(m.full.steppe_revolt)}），而在同样年代没有旱灾的安慰剂历史里是 ${e(m.pl.steppe_revolt)} 倍。这正是白营与龚启圣在两千年中国史料中发现的"推力"。`,
+    `<b>饥荒缩短了帝国的寿命，但并不决定它们何时倒下。</b>有气候史时，大国平均维持 ${fmt(m.life("baseline"))} 年，没有时为 ${fmt(m.life("const"))} 年，缩短约 ${fmt(sh)}%。但大国崩溃并没有明显集中在饥荒年代（${e(m.full.breakup)} 倍，安慰剂为 ${e(m.pl.breakup)} 倍）：在这个模型里，让帝国倒下的是凝聚力和征服，艰难的年景只是加重负担。气候是诸多推手之一，这也是多数历史研究的结论。`,
+    `<b>城市死于刀兵。</b>在人口曾超过一万五千的 ${fmt(m.nT)} 座城镇中，${fmt(m.nR)} 座至少一次被攻破并夷为平地；没有一座单纯因饥荒而被废弃，因为即使最严重的大旱也没有让城市的腹地人去楼空。饥荒年代的屠城反而略少（${e(m.full.city_razed)} 倍）：饥饿的军队出征更少。`];
+};
+METHOD_ZH = () => [["气候、人口与农业", `<p>以地球全新世为蓝本的气候史（早期温暖期、缓慢转冷、火山冷夏、区域大旱），让这个世界的气候在现状与冰期、温室两套模拟之间移动；承载力在 20 种气候状态下用同一套以地球校准的模型重算（约公元 1500 年时的 5 亿人）。农业从四个起源地以行波扩散，扩散速度按欧洲新石器时代校准；人口向当时土地能养活的数量增长，土地养活的人变少时就会饥荒或外逃。</p>`],
+  ["部落、城镇与国家", `<p>两块旧大陆从一开始就有人居住：土地分属约四百个部落，农业到来之前是采集游群。在 78 公里的网格上每十年：稠密的农田可能形成国家，大城镇周围最容易；国家用随离首都距离衰减的力量互相征战；凝聚力在争夺激烈的边疆上升；凝聚力低的大国会分裂，土地养活的人比往常少时更容易分裂；游牧民在富庶农田旁兴起，也会在干旱推动下反抗农耕帝国；国家领土必须连成一片；航海知识在海岸积累。城镇在腹地稠密处建立，规模趋向腹地人口的一定比例（首都趋向全国人口的一定比例），被攻破时遭洗劫，有时被夷平。</p>`],
+  ["校准", `<p>以地球为参照的软目标：</p><ul><li>农业出现后 4000–6000 年出现第一个国家</li><li>历史后期最大的国家 200–800 万平方公里</li><li>大国平均维持 200–350 年（Arbesman 2011；Ciliberti 2025）</li><li>草原民族建立的大国占 8–35%</li><li>相当于 15–30 个同样大的国家，最大的十国占国土的一半到四分之三</li><li>最大城市 30–120 万人，十万以上的城市 10–40 座，城镇人口占 5–15%，位序—规模斜率接近 1</li></ul><p>先随机试 384 组参数，再在最好的几组周围细搜 384 组，然后把最好的 12 组各跑 8 个随机种子。选定的参数在典型的一次模拟中几乎满足所有目标（大国寿命略长，约 380 年；草原民族建立的大国约占 40%）；这里展示的历史是 16 次模拟中最接近中位数的一次。</p>`],
+  ["局限", `<ul><li>面积是近似值（78 公里网格）；气候模型的分辨率约 600 公里。</li><li>没有语言、宗教、贸易和外交；战争是国家扩张的唯一途径。</li><li>人口受气候影响，但不受国家影响：战争不杀死农民，也没有城市单纯因饥荒而被废弃。</li><li>部落只根据人口分布划分，间距约 400 公里，名字是虚构的。</li><li>少数帝国鼎盛期极长（最长超过两千年）：平均值经过校准，长尾没有。</li></ul>`],
+  ["来源", `<p>Carneiro 1970；Wittfogel 1957；伊本·赫勒敦与 Turchin 2003；Barfield 1989；Turchin、Currie、Turner 与 Gavrilets 2013（PNAS）；Turchin 与 Nefedov 2009（《长期循环》）；章典等 2007（PNAS，气候与中国的战争）；白营与龚启圣 2011（Review of Economics and Statistics，降水与游牧入侵）；Pederson 等 2014（PNAS，湿润期与蒙古兴起）；Scott 2009；Boulding 1962；Arbesman 2011；Ciliberti 2025；Chandler 1987 与 Modelski 2003（历史城市规模）。</p>`]];
 })();
